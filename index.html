@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Proposta AVANTTI Agro &amp; Náutica</title>
+<meta property="og:title" content="Sua proposta AVANTTI Agro & Náutica">
+<meta property="og:description" content="Monte o seu barco: escolha os opcionais e veja o total na hora.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="wrap"><div class="top">
+ <img class="av" src="img/avantti.png" alt="AVANTTI Agro &amp; Náutica">
+ <div class="addr">Av. Brasília, 2736 · Jd. Nova Yorque<br>CEP 16018-000 · Araçatuba–SP<br><span>(18) 99702-0038 · @avanttiagro</span></div>
+ <img class="vt" src="img/ventura.png" alt="Ventura">
+ <div class="doc" id="docbox" hidden><small>PROPOSTA DE ORÇAMENTO</small><b id="num"></b></div>
+</div></header>
+
+<div class="load" id="load">Carregando sua proposta…</div>
+
+<div class="msg" id="msg" hidden>
+ <h2 id="msgt"></h2>
+ <p class="lead" id="msgp"></p>
+ <a class="btn go" id="msgb" href="#">Falar no WhatsApp</a>
+</div>
+
+<div id="app" hidden>
+<div class="wrap">
+<section class="hero">
+ <div class="ph" id="ph" role="img" aria-label="Foto ilustrativa do produto"><small>Imagem ilustrativa</small></div>
+ <div class="inv">
+  <div><div class="mod" id="mod"></div><h1 id="tit"></h1></div>
+  <div><div class="k">Seu investimento</div><div class="tot" id="tot"></div><div class="val" id="val"></div></div>
+ </div>
+</section>
+<div class="meta" id="meta"></div>
+</div>
+
+<main class="wrap cols">
+ <div>
+  <div id="optbox">
+   <h2>Monte o seu barco</h2>
+   <p class="lead">Marque ou desmarque os opcionais. O total se ajusta na hora.</p>
+   <div id="opts"></div>
+  </div>
+  <details open id="seriebox">
+   <summary>Já vem no seu barco</summary>
+   <ul class="serie" id="serie"></ul>
+  </details>
+  <details>
+   <summary>Entrega e condições</summary>
+   <table class="cond" id="cond"></table>
+  </details>
+ </div>
+
+ <aside class="side">
+  <div class="card">
+   <h2>Resumo</h2>
+   <div id="fixos"></div>
+   <div class="row"><span>Opcionais (<span id="qtd">0</span>)</span><span id="sop"></span></div>
+   <div class="row big"><span>Total</span><span id="tot2"></span></div>
+   <div class="chg" id="chg" aria-live="polite"></div>
+   <div class="ok" id="aceitou" hidden></div>
+   <a class="btn go" id="ok" href="#">Aceitar pelo WhatsApp</a>
+   <a class="btn q" id="dq" href="#">Tirar uma dúvida</a>
+   <div class="note">Preços em R$, sujeitos a confirmação no fechamento. O aceite abre uma conversa no WhatsApp com o consultor; o pedido só é fechado depois da confirmação dele.</div>
+  </div>
+ </aside>
+</main>
+
+<div class="bar" id="bar"><div><small>Total com opcionais</small><b id="tot3"></b></div><a class="btn go" id="ok2" href="#">Aceitar</a></div>
+</div>
+
+<footer><div class="wrap"><span><b>AVANTTI Agro &amp; Náutica</b> · Concessionária Ventura · Av. Brasília, 2736 · Araçatuba–SP</span><span>(18) 99702-0038 · @avanttiagro</span></div></footer>
+
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

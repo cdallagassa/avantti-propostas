@@ -1,0 +1,103 @@
+{
+const $ = i => document.getElementById(i);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const brl = v => 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const dt = s => { const [a, m, d] = String(s).split('-'); return d ? d + '/' + m + '/' + a : s; };
+const r2 = v => Math.round(v * 100) / 100;
+const API = window.API_URL;
+const token = new URLSearchParams(location.search).get('p') || '';
+const wa = (num, t) => 'https://wa.me/' + num + '?text=' + encodeURIComponent(t);
+
+function aviso(tit, txt, num, texto, botao) {
+  $('load').hidden = true; $('app').hidden = true; $('msg').hidden = false;
+  $('msgt').textContent = tit; $('msgp').textContent = txt;
+  $('msgb').href = wa(num || window.WHATS_PADRAO, texto);
+  if (botao) $('msgb').textContent = botao;
+}
+
+function render(P) {
+  const nome = P.consultor || 'Cris';
+  document.title = 'Proposta ' + P.numero + ' · ' + P.modelo;
+  $('docbox').hidden = false; $('num').textContent = 'Nº ' + P.numero;
+  const motor = (P.sub || '').split('·')[0].trim();
+  $('mod').textContent = 'Ventura · Linha ' + P.modelo.split(' ')[0];
+  $('tit').innerHTML = esc(P.modelo) + (motor ? '<br>' + esc(motor) : '');
+  $('val').textContent = 'Proposta válida até ' + dt(P.validade);
+  const fone = String(P.telefone || '').replace(/^55/, '').replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3');
+  $('meta').innerHTML = [['Data de emissão', dt(P.emissao)], ['Consultor', P.consultorNome || nome], ['Cliente', '<b>' + esc(P.cliente) + '</b>'], ['Telefone', esc(fone)]]
+    .map((m, i) => `<div class="f"><div class="l">${m[0]}</div><div class="v">${i === 2 || i === 3 ? m[1] : esc(m[1])}</div></div>`).join('');
+  if (P.img && /^[\w.-]+$/.test(P.img)) $('ph').style.backgroundImage = 'url("img/' + P.img + '")';
+
+  $('opts').innerHTML = P.opcionais.map(o => `<label class="opt" for="o-${esc(o.id)}"><input type="checkbox" id="o-${esc(o.id)}" data-id="${esc(o.id)}"${o.on ? ' checked' : ''}><span class="n">${esc(o.n)}${o.d ? '<small>' + esc(o.d) + '</small>' : ''}</span><span class="p">${brl(o.v)}</span></label>`).join('');
+  $('optbox').hidden = !P.opcionais.length;
+  $('fixos').innerHTML = P.fixos.map(f => `<div class="fix"><span class="n">${esc(f.n)}${f.d ? '<small>' + esc(f.d) + '</small>' : ''}</span><span class="p">${brl(f.v)}</span></div>`).join('');
+  $('serie').innerHTML = P.serie.map(s => '<li>' + esc(s) + '</li>').join('');
+  $('seriebox').hidden = !P.serie.length;
+  $('cond').innerHTML = P.cond.map(c => '<tr><td>' + esc(c[0]) + '</td><td>' + esc(c[1]) + '</td></tr>').join('');
+
+  const base = P.fixos.reduce((a, f) => a + f.v, 0);
+  const inicial = r2(base + P.opcionais.filter(o => o.on).reduce((a, o) => a + o.v, 0));
+  const sel = () => P.opcionais.filter(o => $('o-' + o.id).checked);
+  const pag = (P.cond.find(c => c[0] === 'Pagamento') || [])[1];
+
+  function upd() {
+    const s = sel(), so = r2(s.reduce((a, o) => a + o.v, 0)), t = r2(base + so);
+    $('qtd').textContent = s.length; $('sop').textContent = brl(so);
+    for (const i of ['tot', 'tot2', 'tot3']) $(i).textContent = brl(t);
+    const d = r2(t - inicial);
+    $('chg').textContent = d ? (d > 0 ? '+ ' : '− ') + brl(Math.abs(d)) + ' em relação à proposta original' : '';
+    const msg = ['Olá, ' + nome + '! Aceito a proposta nº ' + P.numero + '.', '',
+      '🚤 ' + P.modelo + (P.sub ? ' ' + P.sub : ''),
+      ...P.fixos.slice(1).map(f => '• ' + f.n),
+      '', 'Opcionais escolhidos:',
+      ...(s.length ? s.map(o => '☑ ' + o.n + ' – ' + brl(o.v)) : ['(nenhum)']),
+      '', 'Total: ' + brl(t),
+      ...(pag ? ['Pagamento: ' + pag] : []), '',
+      'Pode seguir com o pedido?'].join('\n');
+    $('ok').href = $('ok2').href = wa(P.whats, msg);
+  }
+  $('dq').href = wa(P.whats, 'Olá, ' + nome + '! Estou vendo a proposta nº ' + P.numero + ' do ' + P.modelo + ' e tenho uma dúvida:');
+
+  $('opts').addEventListener('change', e => {
+    const o = P.opcionais.find(x => x.id === e.target.dataset.id);
+    if (o && o.g && e.target.checked) P.opcionais.filter(x => x.g === o.g && x !== o).forEach(x => $('o-' + x.id).checked = false);
+    upd();
+  });
+
+  // registra o aceite na planilha sem segurar a abertura do WhatsApp
+  const registrar = () => {
+    const body = JSON.stringify({ t: token, ops: sel().map(o => o.id) });
+    let foi = false;
+    try { foi = navigator.sendBeacon && navigator.sendBeacon(API, new Blob([body], { type: 'text/plain' })); } catch (e) {}
+    if (!foi) fetch(API, { method: 'POST', mode: 'no-cors', keepalive: true, headers: { 'Content-Type': 'text/plain' }, body }).catch(() => {});
+    $('aceitou').hidden = false;
+    $('aceitou').textContent = 'Recebemos seu aceite. Envie a mensagem no WhatsApp para o ' + nome + ' confirmar o pedido.';
+  };
+  $('ok').addEventListener('click', registrar);
+  $('ok2').addEventListener('click', registrar);
+
+  if (P.aceita) {
+    $('aceitou').hidden = false;
+    $('aceitou').textContent = 'Você aceitou esta proposta' + (P.aceita.em ? ' em ' + P.aceita.em : '') + '. Se quiser mudar algo, é só falar com o ' + nome + '.';
+  }
+  upd();
+  $('load').hidden = true; $('app').hidden = false;
+}
+
+async function iniciar() {
+  if (!token) return aviso('Link incompleto', 'Este endereço não tem o código da proposta. Peça o link de novo ao seu consultor.', null, 'Olá! Recebi um link de proposta que não abriu. Pode me mandar de novo?');
+  let P;
+  try {
+    const r = await fetch(API + '?t=' + encodeURIComponent(token), { redirect: 'follow' });
+    P = await r.json();
+  } catch (e) {
+    return aviso('Não foi possível carregar', 'Verifique sua conexão e tente de novo em instantes.', null, 'Olá! Não consegui abrir o link da minha proposta.', 'Avisar o consultor');
+  }
+  const nome = P.consultor || 'Cris';
+  if (P.ok) return render(P);
+  if (P.erro === 'expirada') return aviso('Esta proposta expirou', 'A proposta nº ' + P.numero + ' valia até ' + dt(P.validade) + '. Fale com o ' + nome + ' para receber valores atualizados.', P.whats, 'Olá, ' + nome + '! A proposta nº ' + P.numero + ' do ' + P.modelo + ' venceu. Pode me mandar uma atualizada?', 'Pedir proposta atualizada');
+  if (P.erro === 'cancelada') return aviso('Proposta indisponível', 'A proposta nº ' + P.numero + ' não está mais disponível. Fale com o ' + nome + ' para receber uma nova.', P.whats, 'Olá, ' + nome + '! Tentei abrir a proposta nº ' + P.numero + ' e ela está indisponível.', 'Pedir nova proposta');
+  return aviso('Proposta não encontrada', 'Confira se o link está completo ou peça um novo ao seu consultor.', P.whats, 'Olá! Recebi um link de proposta que não abriu. Pode me mandar de novo?');
+}
+iniciar();
+}
