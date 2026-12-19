@@ -5,7 +5,7 @@ const brl = v => 'R$ ' + Number(v).toLocaleString('pt-BR', { minimumFractionDigi
 const dt = s => { const [a, m, d] = String(s).split('-'); return d ? d + '/' + m + '/' + a : s; };
 const r2 = v => Math.round(v * 100) / 100;
 const API = window.API_URL;
-const token = new URLSearchParams(location.search).get('p') || '';
+const token = new URLSearchParams(location.search).get('p') || window.TOKEN_DEMO || '';
 const wa = (num, t) => 'https://wa.me/' + num + '?text=' + encodeURIComponent(t);
 
 function aviso(tit, txt, num, texto, botao) {
