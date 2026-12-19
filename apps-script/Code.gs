@@ -230,6 +230,9 @@ function configurarPlanilha() {
   const d1 = ss.getSheets()[0];
   if (d1.getName() === 'Página1' || d1.getName() === 'Sheet1') { if (d1.getLastRow() === 0) ss.deleteSheet(d1); }
 
+  p.getRange('B:B').setNumberFormat('@'); // número com zero à esquerda
+  p.getRange('D:D').setNumberFormat('@');
+  p.getRange('J:J').setNumberFormat('@'); // subtítulo começa com +
   p.getRange('F:G').setNumberFormat('dd/MM/yyyy');
   p.getRange('S:T').setNumberFormat('dd/MM/yyyy HH:mm');
   p.getRange('U:U').setNumberFormat('"R$" #,##0.00');
