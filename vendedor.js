@@ -52,6 +52,17 @@ function pagPreencher(s) {
   pagCampos();
 }
 
+// sugestões rápidas para "Entrega e condições" (clique adiciona uma linha)
+const SUGESTOES = ['Entrega técnica na loja, com orientação de uso e manutenção', 'Garantia de fábrica Ventura',
+  'Revisões conforme o manual do fabricante', 'Sujeito à disponibilidade de estoque no fechamento',
+  'Valores válidos para a forma de pagamento acima'];
+$('chips').innerHTML = SUGESTOES.map(t => `<button type="button" data-t="${esc(t)}">+ ${esc(t)}</button>`).join('');
+$('chips').addEventListener('click', e => {
+  const t = e.target.dataset.t; if (!t) return;
+  const linhas = $('obs').value.split('\n').map(x => x.trim()).filter(Boolean);
+  if (!linhas.includes(t)) $('obs').value = linhas.concat(t).join('\n');
+});
+
 const modeloAtual = () => CAT.modelos.find(m => m.modelo === $('modelo').value);
 const tipo = i => i.tipo.toLowerCase();
 
@@ -116,6 +127,7 @@ async function novaVersao(token) {
   for (const [id, v] of [['cliente', r.cliente], ['telefone', r.telefone.replace(/^55/, '')], ['cidade', r.cidade], ['prazo', r.prazo]]) $(id).value = v;
   $('desconto').value = r.desconto ? String(r.desconto).replace('.', ',') : '';
   pagPreencher(r.pagamento);
+  $('obs').value = r.obs || '';
   montar(r);
   $('versaobox').hidden = false; $('versaonum').textContent = r.numero;
   $('pronto').hidden = true;
@@ -132,7 +144,7 @@ async function gerar() {
   let r;
   try {
     r = await post({ a: 'criar', dados: { modelo: m.modelo, cliente: $('cliente').value.trim(), telefone: $('telefone').value, cidade: $('cidade').value,
-      validade: $('validade').value, pagamento: PAG.gravar(pagSel()), prazo: $('prazo').value, desconto: d, escolhas, opcionais, anterior } });
+      validade: $('validade').value, pagamento: PAG.gravar(pagSel()), obs: $('obs').value, prazo: $('prazo').value, desconto: d, escolhas, opcionais, anterior } });
   } catch (e) { r = { erro: 'rede' }; }
   $('gerar').disabled = false; $('gerar').textContent = 'Gerar link da proposta';
   if (!r.ok) { $('gerarerro').hidden = false; $('gerarerro').textContent = 'Não foi possível gerar (' + (r.erro || 'erro') + ').'; return; }

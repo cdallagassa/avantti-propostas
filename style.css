@@ -97,3 +97,4 @@ footer b{color:#f0a184}
 .pag{background:#fbf1ec;border-left:4px solid var(--o);border-radius:6px;padding:10px 12px;margin:10px 0 4px;font-weight:600;line-height:1.35}
 .pag small{display:block;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--o2);margin-bottom:2px}
 .ph.fill::before{display:none}.ph.fill::after{inset:0;background-size:cover}
+.cond td{white-space:pre-line}
