@@ -95,6 +95,7 @@ const assert = (c, m) => { if (!c) { console.error('FALHOU:', m); process.exitCo
   assert(await pg.textContent('#pagtxt') === 'Entrada de R$ 2.400,00 (50%) no Pix + 12x de R$ 200,00 no cartão de crédito', 'cliente vê a condição calculada');
   assert(decodeURIComponent(await pg.getAttribute('#ok', 'href')).includes('Pagamento: Entrada de R$ 2.400,00'), 'condição vai na mensagem de aceite');
   assert((await pg.textContent('#cond')).includes('Cartão de crédito'), 'condições mostram a forma de pagamento');
+  assert(await pg.isVisible('#cond') && (await pg.textContent('#cond')).includes('Araçatuba'), 'entrega e condições aberta e preenchida');
 
   // Nova versão do Sportman
   await v.click(`#rec button[data-v="${token}"]`);

@@ -58,7 +58,10 @@ h2{font-size:24px;font-weight:800;color:var(--g);margin:6px 0 4px}
 .serie li{break-inside:avoid;padding:3px 0 3px 22px;position:relative}
 .serie li::before{content:"✓";position:absolute;left:0;color:var(--o);font-weight:800}
 details{border-top:1px solid var(--b);padding-top:10px;margin-top:18px}
-summary{cursor:pointer;font-weight:800;color:var(--g);font-size:20px;min-height:44px;display:flex;align-items:center}
+summary{cursor:pointer;font-weight:800;color:var(--g);font-size:20px;min-height:44px;display:flex;align-items:center;justify-content:space-between;list-style:none}
+summary::-webkit-details-marker{display:none}
+summary::after{content:'';width:9px;height:9px;border-right:2.5px solid var(--o);border-bottom:2.5px solid var(--o);transform:rotate(45deg);margin:0 6px 4px 12px;transition:transform .2s}
+details[open]>summary::after{transform:rotate(-135deg);margin-bottom:-4px}
 .side{position:sticky;top:14px;align-self:start}
 .card{background:var(--l);border-radius:12px;padding:18px}
 .row{display:flex;justify-content:space-between;gap:10px;padding:5px 0;font-variant-numeric:tabular-nums}
