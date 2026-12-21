@@ -1,6 +1,6 @@
 # Propostas on-line – AVANTTI Agro & Náutica
 
-Proposta interativa por cliente: o cliente abre um link exclusivo, marca e desmarca opcionais, vê o total recalcular e aceita pelo WhatsApp.
+Proposta interativa por cliente para toda a linha Ventura (Kayo, ATV/UTV e Sportman 600). O vendedor monta a proposta em `vendedor.html` (produto, opções, desconto) e gera um link exclusivo; o cliente abre, escolhe motor/cor/opcionais quando o produto tem, vê o total recalcular e aceita pelo WhatsApp.
 
 **Nenhum preço fica neste repositório.** A página (GitHub Pages) só mostra o que o Apps Script devolve para o código do link (`?p=TOKEN`), e o Apps Script lê a planilha de propostas no Google Drive. Proposta vencida ou cancelada não devolve valores.
 
@@ -8,9 +8,10 @@ Proposta interativa por cliente: o cliente abre um link exclusivo, marca e desma
 
 | Peça | Onde | O que faz |
 | --- | --- | --- |
-| `index.html`, `app.js`, `style.css`, `img/` | GitHub Pages | Página pública, sem dados |
+| `index.html`, `app.js`, `style.css`, `img/` | GitHub Pages | Página do cliente, sem dados |
+| `vendedor.html`, `vendedor.js`, `vendedor.css` | GitHub Pages | Área do vendedor (pede a senha da aba Config) |
 | `apps-script/Code.gs` | Apps Script da planilha | Confere token, status e validade; conta aberturas; grava o aceite |
-| Planilha `19122026_COM_Propostas-Online-Ventura_v01` | Google Drive | Abas **Propostas**, **Itens**, **Serie** e **Log** |
+| Planilha `19122026_COM_Propostas-Online-Ventura_v01` | Google Drive | Abas **Propostas**, **Itens**, **Serie**, **Log**, **Produtos** (catálogo com preços) e **Config** (senha do vendedor) |
 
 ## Ativar (uma vez)
 
@@ -23,12 +24,24 @@ Proposta interativa por cliente: o cliente abre um link exclusivo, marca e desma
 
 Ao alterar o `Code.gs` depois, use **Implantar › Gerenciar implantações › editar › Nova versão** para a URL continuar a mesma.
 
-## Nova proposta
+## Nova proposta (área do vendedor)
 
-1. Aba **Propostas**: preencha uma linha (número, cliente, telefone, emissão, validade, modelo, subtítulo, imagem, condições).
-2. Selecione a linha › menu **Propostas on-line › Gerar link da proposta selecionada**. O token e o link são criados.
-3. Aba **Itens**: uma linha por item, com o mesmo Token. Tipo **Fixo** (barco, carreta, montagem) ou **Opcional**. Marcado = S para vir pré-selecionado. Itens com o mesmo **Grupo** se excluem (ex.: GPS 5" e 7").
-4. Mande o link ao cliente.
+1. Abra `…/avantti-propostas/vendedor.html` e entre com a **Senha vendedor** da aba **Config** (mínimo 6 caracteres).
+2. Escolha o modelo, o motor/cor padrão e os opcionais já marcados (só Sportman tem), preencha o cliente e, se for o caso, o **desconto em R$**. O desconto aparece para o cliente como linha "Desconto".
+3. **Gerar link da proposta**: grava a linha em Propostas e os itens em Itens, com preços sempre lidos da aba **Produtos**. Número = data + sequência do dia (ex.: 2112202601).
+4. Copie o link ou use **Enviar no WhatsApp**.
+
+**Nova versão**: na tabela de propostas recentes, **Nova versão** abre a proposta no formulário (já com o que o cliente aceitou, se aceitou). Ao gerar, o número vira `…-v2`, a anterior fica **Substituída** e o link antigo leva para a versão nova.
+
+### Aba Produtos
+
+Uma linha por item: Linha | Modelo | Tipo | Item | Descrição | Valor | Marcado | Grupo | Imagem | Ativo.
+- **Fixo**: sempre entra (produto, casco, montagem).
+- **Escolha**: o cliente escolhe um por **Grupo** (ex.: Motor, Cor). Marcado = S é o padrão.
+- **Opcional**: marca e desmarca; itens com o mesmo Grupo se excluem (GPS 5"/7", buzinas).
+- **Imagem**: nome do arquivo em `img/` (na primeira linha do modelo). **Ativo** = N tira o modelo da lista.
+
+Proposta manual (sem a área do vendedor) continua valendo: linha em Propostas, menu **Gerar link**, itens em Itens (tipos Fixo, Escolha, Opcional, Desconto).
 
 Cancelar: selecione a linha › **Cancelar proposta selecionada**. O link para de mostrar valores na hora.
 

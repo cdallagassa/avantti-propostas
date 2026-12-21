@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no">
+<title>Nova proposta · AVANTTI Agro &amp; Náutica</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="vendedor.css">
+</head>
+<body class="vend">
+<header class="wrap"><div class="top">
+ <img class="av" src="img/avantti.png" alt="AVANTTI Agro &amp; Náutica">
+ <div class="addr">Área do vendedor<br><span>Propostas on-line Ventura</span></div>
+ <img class="vt" src="img/ventura.png" alt="Ventura">
+</div></header>
+
+<main class="wrap">
+ <form id="login" class="card login" hidden>
+  <h2>Entrar</h2>
+  <p class="lead">Digite a senha do vendedor (aba Config da planilha).</p>
+  <input type="password" id="senha" autocomplete="current-password" placeholder="Senha" required>
+  <button class="btn go" type="submit">Entrar</button>
+  <div class="erro" id="loginerro" hidden></div>
+ </form>
+
+ <div class="load" id="load" hidden>Carregando catálogo…</div>
+
+ <div id="app" hidden>
+  <div class="vcols">
+   <section>
+    <div class="aviso" id="versaobox" hidden>Nova versão da proposta <b id="versaonum"></b>. A anterior deixa de valer quando você gerar esta. <button type="button" class="lnk" id="versaox">Cancelar</button></div>
+
+    <h2>1. Produto</h2>
+    <label class="campo">Modelo<select id="modelo"></select></label>
+    <div class="prev" id="prev"></div>
+    <div id="vfixos"></div>
+    <div id="vescs"></div>
+    <div id="vopsbox"><h3>Opcionais <small>(marque os que já vão selecionados; o cliente pode mudar no link)</small></h3><div id="vops"></div></div>
+
+    <h2>2. Cliente</h2>
+    <div class="grid2">
+     <label class="campo">Nome do cliente *<input id="cliente" required></label>
+     <label class="campo">WhatsApp (com DDD)<input id="telefone" inputmode="tel" placeholder="18 99999-9999"></label>
+     <label class="campo">Cidade/UF<input id="cidade" placeholder="Araçatuba/SP"></label>
+     <label class="campo">Validade<input id="validade" type="date"></label>
+     <label class="campo">Pagamento<input id="pagamento" placeholder="À vista, financiado, cartão…"></label>
+     <label class="campo">Prazo de entrega<input id="prazo" placeholder="Pronta entrega"></label>
+    </div>
+
+    <h2>3. Desconto</h2>
+    <label class="campo">Desconto em R$ <small>(aparece para o cliente como linha "Desconto")</small><input id="desconto" inputmode="decimal" placeholder="0,00"></label>
+   </section>
+
+   <aside class="side">
+    <div class="card">
+     <h2>Resumo</h2>
+     <div id="vres"></div>
+     <div class="row big"><span>Total</span><span id="vtot"></span></div>
+     <button class="btn go" id="gerar" type="button">Gerar link da proposta</button>
+     <div class="erro" id="gerarerro" hidden></div>
+     <div class="pronto" id="pronto" hidden>
+      <b>Proposta <span id="pnum"></span> criada.</b>
+      <input id="plink" readonly>
+      <button class="btn q" id="copiar" type="button">Copiar link</button>
+      <a class="btn go" id="pwa" href="#" target="_blank" rel="noopener">Enviar no WhatsApp</a>
+      <a class="btn q" id="pabrir" href="#" target="_blank" rel="noopener">Ver como o cliente</a>
+     </div>
+    </div>
+   </aside>
+  </div>
+
+  <h2>Propostas recentes</h2>
+  <div class="tabwrap"><table class="rec" id="rec"></table></div>
+  <p class="note"><button type="button" class="lnk" id="sair">Sair</button></p>
+ </div>
+</main>
+
+<script src="config.js"></script>
+<script src="vendedor.js"></script>
+</body>
+</html>
