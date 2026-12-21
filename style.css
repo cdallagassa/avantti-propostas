@@ -13,8 +13,11 @@ h1,h2,h3{margin:0;line-height:1.08}
 .doc small{display:block;font-size:13px;font-weight:700;letter-spacing:.06em}
 .doc b{display:block;font-size:24px}
 .hero{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);margin-top:16px;border-radius:12px;overflow:hidden;background:var(--g);color:#fff}
-.ph{background:#555 center/cover;min-height:300px;position:relative}
-.ph small{position:absolute;left:12px;bottom:8px;font-size:13px;opacity:.9}
+.ph{background:#e9e8e5;min-height:300px;position:relative;overflow:hidden;isolation:isolate}
+/* foto inteira (contain) sobre um fundo desfocado da própria foto: o produto nunca sai cortado */
+.ph::before{content:'';position:absolute;inset:-30px;background:var(--img,none) center/cover;filter:blur(22px) brightness(.92);z-index:-2}
+.ph::after{content:'';position:absolute;inset:10px;background:var(--img,none) center/contain no-repeat;z-index:-1}
+.ph small{position:absolute;left:10px;bottom:8px;font-size:12px;background:rgba(0,0,0,.45);color:#fff;padding:2px 8px;border-radius:10px}
 .inv{padding:26px 28px;display:flex;flex-direction:column;justify-content:space-between;gap:18px}
 .mod{font-size:14px;letter-spacing:.14em;text-transform:uppercase;color:#e9b9a3}
 .inv h1{font-size:clamp(28px,4.2vw,42px);font-weight:700;margin-top:6px}
@@ -31,7 +34,7 @@ h1,h2,h3{margin:0;line-height:1.08}
  .addr{order:3;flex-basis:100%;font-size:12px}
  .doc{order:4;flex-basis:100%;display:flex;justify-content:space-between;align-items:center;padding:10px 14px}
  .doc b{font-size:20px}
- .hero{grid-template-columns:minmax(0,1fr)}.ph{min-height:200px}
+ .hero{grid-template-columns:minmax(0,1fr)}.ph{min-height:250px}
  .inv{padding:20px 18px;gap:14px}
  .meta{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
@@ -88,3 +91,6 @@ footer b{color:#f0a184}
 /* escolhas (motor, cor) e desconto */
 .grp{margin-bottom:14px}
 .fix.desc .p,.fix.desc .n{color:#1f7a45;font-weight:700}
+.pag{background:#fbf1ec;border-left:4px solid var(--o);border-radius:6px;padding:10px 12px;margin:10px 0 4px;font-weight:600;line-height:1.35}
+.pag small{display:block;font-size:12px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--o2);margin-bottom:2px}
+.ph.fill::before{display:none}.ph.fill::after{inset:0;background-size:cover}

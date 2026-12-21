@@ -28,7 +28,14 @@ function render(P) {
   const fone = String(P.telefone || '').replace(/^55/, '').replace(/^(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3');
   $('meta').innerHTML = [['Data de emissão', dt(P.emissao)], ['Consultor', P.consultorNome || nome], ['Cliente', '<b>' + esc(P.cliente) + '</b>'], ['Telefone', esc(fone)]]
     .map((m, i) => `<div class="f"><div class="l">${m[0]}</div><div class="v">${i === 2 || i === 3 ? m[1] : esc(m[1])}</div></div>`).join('');
-  if (P.img && /^[\w.-]+$/.test(P.img)) $('ph').style.backgroundImage = 'url("img/' + P.img + '")';
+  if (P.img && /^[\w.-]+$/.test(P.img)) {
+    const ph = $('ph'), src = 'img/' + P.img;
+    ph.style.setProperty('--img', 'url("' + src + '")');
+    // foto com o mesmo formato da moldura (e sem transparência) ocupa a moldura toda; as demais aparecem inteiras
+    const im = new Image();
+    im.onload = () => { const r = im.naturalWidth / im.naturalHeight, rb = ph.clientWidth / ph.clientHeight; ph.classList.toggle('fill', !/\.png$/i.test(src) && Math.abs(r / rb - 1) < 0.12); };
+    im.src = src;
+  }
 
   const preco = v => v ? brl(v) : 'Incluso';
   const titulo = g => /motor/i.test(g) ? 'Escolha o motor' : /cor/i.test(g) ? 'Escolha a cor' : 'Escolha: ' + g;
@@ -45,20 +52,23 @@ function render(P) {
   $('descres').innerHTML = descs.map(linhaFix).join('');
   $('serie').innerHTML = P.serie.map(s => '<li>' + esc(s) + '</li>').join('');
   $('seriebox').hidden = !P.serie.length;
-  $('cond').innerHTML = P.cond.map(c => '<tr><td>' + esc(c[0]) + '</td><td>' + esc(c[1]) + '</td></tr>').join('');
+  $('cond').innerHTML = P.cond.map(c => '<tr><td>' + esc(c[0]) + '</td><td>' + esc(c[0] === 'Pagamento' ? PAG.rotulo(c[1]) : c[1]) + '</td></tr>').join('');
 
   const base = P.fixos.reduce((a, f) => a + f.v, 0);
   const escolhidos = () => P.escolhas.map(e => ({ g: e.g, it: e.itens.find(i => $(i.id).checked) || e.itens.find(i => i.on) }));
   const sel = () => P.opcionais.filter(o => $('o-' + o.id).checked);
   const somaEsc = l => l.reduce((a, x) => a + x.it.v, 0);
   const inicial = r2(base + P.escolhas.reduce((a, e) => a + (e.itens.find(i => i.on) || { v: 0 }).v, 0) + P.opcionais.filter(o => o.on).reduce((a, o) => a + o.v, 0));
-  const pag = (P.cond.find(c => c[0] === 'Pagamento') || [])[1];
+  const pagBruto = (P.cond.find(c => c[0] === 'Pagamento') || [])[1], pgc = PAG.ler(pagBruto);
+  const pagTexto = t => pgc ? PAG.texto(pgc, t) : (pagBruto || '');
 
   function upd() {
     const s = sel(), es = escolhidos(), so = r2(s.reduce((a, o) => a + o.v, 0)), t = r2(base + somaEsc(es) + so);
     $('escres').innerHTML = es.map(x => `<div class="fix"><span class="n">${esc(x.g)}<small>${esc(x.it.n)}</small></span><span class="p">${preco(x.it.v)}</span></div>`).join('');
     $('qtd').textContent = s.length; $('sop').textContent = brl(so);
     for (const i of ['tot', 'tot2', 'tot3']) $(i).textContent = brl(t);
+    const pag = pagTexto(t);
+    $('pagres').hidden = !pag; $('pagtxt').textContent = pag;
     const d = r2(t - inicial);
     $('chg').textContent = d ? (d > 0 ? '+ ' : '− ') + brl(Math.abs(d)) + ' em relação à proposta original' : '';
     const msg = ['Olá, ' + nome + '! Aceito a proposta nº ' + P.numero + '.', '',

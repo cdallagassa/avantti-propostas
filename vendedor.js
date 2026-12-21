@@ -37,6 +37,21 @@ async function entrar() {
   mostrar('app');
 }
 
+// forma de pagamento
+$('pgforma').innerHTML = Object.entries(PAG.FORMAS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
+$('pgparc').innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i ? (i + 1) + 'x' : '1x (à vista)'}</option>`).join('');
+const pagSel = () => ({ f: $('pgforma').value, e: Math.min(99, Math.max(0, num($('pgent').value))), n: +$('pgparc').value || 1 });
+function pagCampos() {
+  const f = $('pgforma').value;
+  $('pgentc').hidden = !PAG.COM_ENTRADA.includes(f);
+  $('pgparcc').hidden = !PAG.COM_PARCELAS.includes(f);
+}
+function pagPreencher(s) {
+  const p = PAG.ler(s) || { f: 'avista', e: 0, n: 1 };
+  $('pgforma').value = p.f; $('pgent').value = p.e ? String(p.e).replace('.', ',') : ''; $('pgparc').value = String(p.n);
+  pagCampos();
+}
+
 const modeloAtual = () => CAT.modelos.find(m => m.modelo === $('modelo').value);
 const tipo = i => i.tipo.toLowerCase();
 
@@ -81,6 +96,8 @@ function calc() {
   $('vres').innerHTML = linhas.filter(l => l[0] !== 'Itens base' || fixos.length).map(l => `<div class="row"><span>${esc(l[0])}</span><span>${l[1] < 0 ? '− ' + brl(-l[1]) : l[1] ? brl(l[1]) : 'incluso'}</span></div>`).join('') +
     (d ? `<div class="row"><span>Preço cheio</span><span>${brl(cheio)}</span></div><div class="row"><span>Desconto %</span><span>${(d / cheio * 100).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}%</span></div>` : '');
   $('vtot').textContent = brl(cheio - d);
+  const pg = PAG.ler(PAG.gravar(pagSel()));
+  $('pgtxt').textContent = PAG.texto(pg, r2(cheio - d));
   return { cheio, d };
 }
 
@@ -96,8 +113,9 @@ async function novaVersao(token) {
   if (!CAT.modelos.some(m => m.modelo === r.modelo)) return alert('O modelo ' + r.modelo + ' não está no catálogo (aba Produtos).');
   anterior = token;
   $('modelo').value = r.modelo;
-  for (const [id, v] of [['cliente', r.cliente], ['telefone', r.telefone.replace(/^55/, '')], ['cidade', r.cidade], ['pagamento', r.pagamento], ['prazo', r.prazo]]) $(id).value = v;
+  for (const [id, v] of [['cliente', r.cliente], ['telefone', r.telefone.replace(/^55/, '')], ['cidade', r.cidade], ['prazo', r.prazo]]) $(id).value = v;
   $('desconto').value = r.desconto ? String(r.desconto).replace('.', ',') : '';
+  pagPreencher(r.pagamento);
   montar(r);
   $('versaobox').hidden = false; $('versaonum').textContent = r.numero;
   $('pronto').hidden = true;
@@ -114,7 +132,7 @@ async function gerar() {
   let r;
   try {
     r = await post({ a: 'criar', dados: { modelo: m.modelo, cliente: $('cliente').value.trim(), telefone: $('telefone').value, cidade: $('cidade').value,
-      validade: $('validade').value, pagamento: $('pagamento').value, prazo: $('prazo').value, desconto: d, escolhas, opcionais, anterior } });
+      validade: $('validade').value, pagamento: PAG.gravar(pagSel()), prazo: $('prazo').value, desconto: d, escolhas, opcionais, anterior } });
   } catch (e) { r = { erro: 'rede' }; }
   $('gerar').disabled = false; $('gerar').textContent = 'Gerar link da proposta';
   if (!r.ok) { $('gerarerro').hidden = false; $('gerarerro').textContent = 'Não foi possível gerar (' + (r.erro || 'erro') + ').'; return; }
@@ -137,6 +155,10 @@ $('vops').addEventListener('change', e => {
   calc();
 });
 $('desconto').addEventListener('input', calc);
+$('pgforma').addEventListener('change', () => { pagCampos(); calc(); });
+$('pgent').addEventListener('input', calc);
+$('pgparc').addEventListener('change', calc);
+pagCampos();
 $('gerar').addEventListener('click', gerar);
 $('copiar').addEventListener('click', () => { $('plink').select(); navigator.clipboard ? navigator.clipboard.writeText($('plink').value) : document.execCommand('copy'); $('copiar').textContent = 'Copiado!'; setTimeout(() => $('copiar').textContent = 'Copiar link', 1500); });
 $('rec').addEventListener('click', e => { if (e.target.dataset.v) novaVersao(e.target.dataset.v); });
