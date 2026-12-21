@@ -52,7 +52,7 @@ function render(P) {
   $('descres').innerHTML = descs.map(linhaFix).join('');
   $('serie').innerHTML = P.serie.map(s => '<li>' + esc(s) + '</li>').join('');
   $('seriebox').hidden = !P.serie.length;
-  $('cond').innerHTML = P.cond.map(c => '<tr><td>' + esc(c[0]) + '</td><td>' + esc(c[0] === 'Pagamento' ? PAG.rotulo(c[1]) : c[1]) + '</td></tr>').join('');
+  $('cond').innerHTML = P.cond.map(c => '<tr><td>' + esc(c[0]) + '</td><td' + (c[0] === 'Pagamento' ? ' id="condpag"' : '') + '>' + esc(c[0] === 'Pagamento' ? PAG.rotulo(c[1]) : c[1]) + '</td></tr>').join('');
 
   const base = P.fixos.reduce((a, f) => a + f.v, 0);
   const escolhidos = () => P.escolhas.map(e => ({ g: e.g, it: e.itens.find(i => $(i.id).checked) || e.itens.find(i => i.on) }));
@@ -69,6 +69,7 @@ function render(P) {
     for (const i of ['tot', 'tot2', 'tot3']) $(i).textContent = brl(t);
     const pag = pagTexto(t);
     $('pagres').hidden = !pag; $('pagtxt').textContent = pag;
+    if ($('condpag') && pag) $('condpag').textContent = pag;
     const d = r2(t - inicial);
     $('chg').textContent = d ? (d > 0 ? '+ ' : '− ') + brl(Math.abs(d)) + ' em relação à proposta original' : '';
     const msg = ['Olá, ' + nome + '! Aceito a proposta nº ' + P.numero + '.', '',

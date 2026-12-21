@@ -25,7 +25,7 @@ const ABA = { P: 'Propostas', I: 'Itens', S: 'Serie', L: 'Log', PR: 'Produtos', 
 const COL_P = ['Token', 'Número', 'Cliente', 'Telefone', 'Cidade/UF', 'Emissão', 'Validade', 'Status',
   'Modelo', 'Subtítulo', 'Imagem', 'Pagamento', 'Faturamento', 'Frete', 'Prazo de entrega', 'Emplacamento',
   'Link', 'Aberturas', 'Última abertura', 'Aceite em', 'Total aceito', 'Opcionais aceitos',
-  'Linha', 'Versão', 'Substituída por'];
+  'Linha', 'Versão', 'Substituída por', 'Observações'];
 const COL_I = ['Token', 'Tipo', 'Item', 'Descrição', 'Valor', 'Marcado', 'Grupo'];
 const COL_S = ['Modelo', 'Item de série'];
 const COL_L = ['Data', 'Token', 'Número', 'Evento', 'Detalhe'];
@@ -209,7 +209,7 @@ function carregar_(token, contarVisita) {
     escolhas: it.escolhas,
     opcionais: it.opcionais,
     serie: serie_(modelo),
-    cond: ['Pagamento', 'Faturamento', 'Frete', 'Prazo de entrega', 'Emplacamento']
+    cond: ['Pagamento', 'Faturamento', 'Frete', 'Prazo de entrega', 'Emplacamento', 'Observações']
       .filter(k => c(k)).map(k => [k, String(c(k))]),
     aceita: aceita ? { em: c('Aceite em') ? Utilities.formatDate(new Date(c('Aceite em')), FUSO, 'dd/MM/yyyy') : '' } : null
   });
@@ -287,7 +287,7 @@ function propostaParaVendedor_(token) {
   const it = itens_(token);
   return { ok: true, numero: String(c('Número')), modelo: String(c('Modelo')), cliente: String(c('Cliente')),
     telefone: String(c('Telefone')), cidade: String(c('Cidade/UF')), pagamento: String(c('Pagamento')),
-    prazo: String(c('Prazo de entrega')), status: String(c('Status')),
+    prazo: String(c('Prazo de entrega')), status: String(c('Status')), obs: String(c('Observações') || ''),
     desconto: -it.fixos.filter(x => x.desc).reduce((a, x) => a + x.v, 0),
     escolhas: it.escolhas.map(e => ({ g: e.g, n: e.itens.find(i => i.on).n })),
     opcionais: it.opcionais.filter(o => o.on).map(o => o.n) };
@@ -333,7 +333,8 @@ function criar_(dados) {
       'Cidade/UF': String(dados.cidade || ''), 'Emissão': new Date(), 'Validade': validade, 'Status': 'Ativa',
       'Modelo': cat.modelo, 'Subtítulo': '', 'Imagem': cat.img, 'Pagamento': String(dados.pagamento || ''),
       'Faturamento': FATURAMENTO_PADRAO, 'Frete': FRETE_PADRAO, 'Prazo de entrega': String(dados.prazo || ''),
-      'Emplacamento': '', 'Link': link, 'Aberturas': 0, 'Linha': cat.linha, 'Versão': versao
+      'Emplacamento': '', 'Link': link, 'Aberturas': 0, 'Linha': cat.linha, 'Versão': versao,
+      'Observações': String(dados.obs || '').trim().slice(0, 1500)
     };
     const shP = aba_(ABA.P);
     const cabP = shP.getDataRange().getValues()[0].map(String);
