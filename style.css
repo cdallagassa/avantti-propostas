@@ -85,3 +85,6 @@ footer b{color:#f0a184}
 .msg{max-width:560px;margin:60px auto;padding:0 18px;text-align:center}
 .ok{background:#e7f6ee;color:#11613a;border-radius:10px;padding:12px 14px;font-weight:600;margin-top:12px}
 .load{text-align:center;color:var(--mut);padding:80px 18px}
+/* escolhas (motor, cor) e desconto */
+.grp{margin-bottom:14px}
+.fix.desc .p,.fix.desc .n{color:#1f7a45;font-weight:700}

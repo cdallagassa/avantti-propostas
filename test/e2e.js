@@ -1,12 +1,13 @@
 // Teste ponta a ponta: node test/e2e.js
+// Valores fictícios (o catálogo de teste fica em servidor-teste.js; os preços reais só existem na planilha).
 const { chromium } = require('playwright');
-const { iniciar } = require('./servidor-teste');
+const { iniciar, SENHA_TESTE } = require('./servidor-teste');
 const assert = (c, m) => { if (!c) { console.error('FALHOU:', m); process.exitCode = 1; } else console.log('ok -', m); };
 
 (async () => {
   const porta = 8766;
   const { srv, ss } = await iniciar(porta);
-  const P = ss.getSheetByName('Propostas'), L = ss.getSheetByName('Log');
+  const P = ss.getSheetByName('Propostas'), L = ss.getSheetByName('Log'), I = ss.getSheetByName('Itens');
   const cab = P.d[0], col = n => cab.indexOf(n);
   const linha = P.d[1], token = linha[col('Token')];
   const b = await chromium.launch();
@@ -14,37 +15,113 @@ const assert = (c, m) => { if (!c) { console.error('FALHOU:', m); process.exitCo
   const erros = []; pg.on('pageerror', e => erros.push(e.message));
   const url = `http://localhost:${porta}/?p=`;
 
-  await pg.goto(url + token); await pg.waitForSelector('#app:not([hidden])');
-  assert(await pg.textContent('#tot2') === 'R$ 127.100,00', 'total inicial');
-  assert(linha[col('Aberturas')] === 1, 'abertura registrada na planilha');
+  // ===== Proposta criada pelo servidor =====
+  assert(/^\d{10}$/.test(linha[col('Número')]), 'número = data + sequência: ' + linha[col('Número')]);
+  assert(linha[col('Linha')] === 'Sportman' && linha[col('Versão')] === 1, 'linha e versão gravadas');
+  assert(I.d.some(l => l[0] === token && l[1] === 'Desconto' && l[4] === -3000), 'desconto gravado como item negativo');
 
-  await pg.click('label[for=o-o6]'); // GPS 5"
-  await pg.click('label[for=o-o7]'); // GPS 7" desmarca o 5"
-  assert(!(await pg.isChecked('#o-o6')) && await pg.isChecked('#o-o7'), 'GPS 5" e 7" se excluem');
-  assert(await pg.textContent('#tot2') === 'R$ 134.100,00', 'total soma GPS 7"');
-  await pg.click('label[for=o-o2]'); // tira EVA
-  assert(await pg.textContent('#tot2') === 'R$ 124.100,00', 'total desconta EVA');
+  // ===== Cliente: Sportman com motor, cor, opcionais e desconto =====
+  await pg.goto(url + token); await pg.waitForSelector('#app:not([hidden])');
+  assert(await pg.textContent('#tot2') === 'R$ 151.000,00', 'total inicial com F60, capota e desconto');
+  assert(linha[col('Aberturas')] === 1, 'abertura registrada na planilha');
+  assert((await pg.textContent('#descres')).includes('Desconto'), 'linha de desconto visível para o cliente');
+  assert((await pg.textContent('#escbox')).includes('Escolha o motor') && (await pg.textContent('#escbox')).includes('Escolha a cor'), 'grupos de escolha (motor e cor)');
+
+  await pg.click('label[for=e2]'); // F115
+  assert(await pg.textContent('#tot2') === 'R$ 171.000,00', 'trocar para F115 soma a diferença');
+  await pg.click('label[for=e4]'); // Marrom
+  assert(await pg.textContent('#tot2') === 'R$ 171.000,00', 'cor não muda o preço');
+  await pg.click('label[for=o-o2]'); // GPS 5"
+  await pg.click('label[for=o-o3]'); // GPS 7" desmarca o 5"
+  assert(!(await pg.isChecked('#o-o2')) && await pg.isChecked('#o-o3'), 'GPS 5" e 7" se excluem');
+  await pg.click('label[for=o-o1]'); // tira capota
+  await pg.click('label[for=o-o0]'); // põe carreta
+  assert(await pg.textContent('#tot2') === 'R$ 187.000,00', 'total com GPS 7", carreta e sem capota');
   const href = await pg.getAttribute('#ok', 'href');
-  assert(href.startsWith('https://wa.me/5518997020038?text=') && decodeURIComponent(href).includes('Total: R$ 124.100,00'), 'link do WhatsApp com total');
+  const msg = decodeURIComponent(href);
+  assert(href.startsWith('https://wa.me/5518997020038?text=') && msg.includes('Total: R$ 187.000,00') && msg.includes('F115') && msg.includes('Marrom'), 'link do WhatsApp com total, motor e cor');
 
   await pg.route('https://wa.me/**', r => r.fulfill({ body: 'wa' }));
   await pg.click('#ok2');
   await pg.waitForTimeout(500);
   assert(linha[col('Status')] === 'Aceita', 'status vira Aceita');
-  assert(linha[col('Total aceito')] === 124100, 'total aceito recalculado no servidor: ' + linha[col('Total aceito')]);
-  assert(String(linha[col('Opcionais aceitos')]).includes('GPS 7"') && !String(linha[col('Opcionais aceitos')]).includes('EVA'), 'opcionais aceitos gravados');
+  assert(linha[col('Total aceito')] === 187000, 'total aceito recalculado no servidor: ' + linha[col('Total aceito')]);
+  const aceitos = String(linha[col('Opcionais aceitos')]);
+  assert(aceitos.includes('Motor: Yamaha F115') && aceitos.includes('Cor: Marrom') && aceitos.includes('GPS 7"') && !aceitos.includes('Capota'), 'escolhas e opcionais aceitos gravados: ' + aceitos);
   assert(L.d.some(l => l[3] === 'aceitou'), 'aceite no Log');
 
   await pg.goto(url + token); await pg.waitForSelector('#app:not([hidden])');
   assert(await pg.isVisible('#aceitou'), 'reabrir mostra que já aceitou');
 
-  linha[col('Status')] = 'Ativa'; linha[col('Validade')] = new Date(2020, 0, 1);
-  await pg.goto(url + token); await pg.waitForSelector('#msg:not([hidden])');
-  assert(await pg.textContent('#msgt') === 'Esta proposta expirou', 'proposta vencida bloqueada');
-  assert(!(await pg.content()).includes('100.000'), 'vencida não mostra preço');
+  // ===== Vendedor =====
+  const v = await b.newPage({ viewport: { width: 1280, height: 900 } });
+  v.on('pageerror', e => erros.push('vendedor: ' + e.message));
+  await v.route('https://wa.me/**', r => r.fulfill({ body: 'wa' }));
+  const vurl = `http://localhost:${porta}/vendedor.html`;
+  await v.goto(vurl); await v.waitForSelector('#login:not([hidden])');
+  await v.fill('#senha', 'errada'); await v.click('#login button');
+  await v.waitForSelector('#loginerro:not([hidden])');
+  assert(await v.textContent('#loginerro') === 'Senha incorreta.', 'senha errada recusada');
+  await v.fill('#senha', SENHA_TESTE); await v.click('#login button');
+  await v.waitForSelector('#app:not([hidden])');
+  const modelos = await v.$$eval('#modelo option', os => os.map(o => o.value));
+  assert(modelos.includes('Kayo A50') && modelos.includes('Sportman 600') && !modelos.includes('Modelo inativo'), 'catálogo sem produto inativo: ' + modelos);
+  assert(!(await v.content()).includes('Não deve aparecer'), 'produto inativo fora da página');
 
-  linha[col('Validade')] = new Date(2099, 0, 1); linha[col('Status')] = 'Cancelada';
+  // Kayo: sem opcionais
+  await v.selectOption('#modelo', 'Kayo A50');
+  assert(await v.isHidden('#vopsbox'), 'Kayo sem bloco de opcionais');
+  assert(await v.textContent('#vtot') === 'R$ 5.000,00', 'total do Kayo');
+  await v.click('#gerar');
+  assert(await v.textContent('#gerarerro') === 'Preencha o nome do cliente.', 'exige nome do cliente');
+  await v.fill('#cliente', 'Ana Teste'); await v.fill('#telefone', '18 90000-0000'); await v.fill('#desconto', '200');
+  assert(await v.textContent('#vtot') === 'R$ 4.800,00', 'desconto no resumo do vendedor');
+  await v.click('#gerar'); await v.waitForSelector('#pronto:not([hidden])');
+  const kayo = P.d.at(-1);
+  assert(kayo[col('Modelo')] === 'Kayo A50' && kayo[col('Linha')] === 'Kayo' && kayo[col('Telefone')] === '5518900000000', 'proposta Kayo gravada');
+  assert(kayo[col('Frete')].includes('Araçatuba'), 'frete posto em Araçatuba');
+  const linkKayo = await v.inputValue('#plink');
+  assert(linkKayo === url + kayo[col('Token')], 'link do cliente gerado');
+  assert((await v.getAttribute('#pwa', 'href')).startsWith('https://wa.me/5518900000000?text='), 'botão WhatsApp para o cliente');
+
+  await pg.goto(linkKayo); await pg.waitForSelector('#app:not([hidden])');
+  assert(await pg.textContent('#tot2') === 'R$ 4.800,00', 'cliente vê total do Kayo com desconto');
+  assert(await pg.isHidden('#optbox') && (await pg.textContent('#escbox')) === '', 'Kayo sem opcionais nem escolhas para o cliente');
+  assert((await pg.textContent('#serie')).includes('Limitador de velocidade'), 'itens de série do Kayo');
+
+  // Nova versão do Sportman
+  await v.click(`#rec button[data-v="${token}"]`);
+  await v.waitForSelector('#versaobox:not([hidden])');
+  assert(await v.inputValue('#cliente') === 'Cliente Teste' && await v.inputValue('#desconto') === '3000', 'nova versão preenche cliente e desconto');
+  assert(await v.$eval('#vescs select[data-g="Motor"]', s => s.value) === 'Yamaha F115', 'nova versão mantém o motor aceito');
+  await v.fill('#desconto', '5000');
+  await v.click('#gerar'); await v.waitForSelector('#pronto:not([hidden])');
+  const v2 = P.d.at(-1);
+  assert(v2[col('Número')] === linha[col('Número')] + '-v2' && v2[col('Versão')] === 2, 'número da versão 2: ' + v2[col('Número')]);
+  assert(linha[col('Status')] === 'Substituída' && linha[col('Substituída por')] === v2[col('Token')], 'anterior marcada como substituída');
+
   await pg.goto(url + token); await pg.waitForSelector('#msg:not([hidden])');
+  assert(await pg.textContent('#msgt') === 'Sua proposta foi atualizada', 'link antigo avisa que foi atualizada');
+  assert((await pg.getAttribute('#msgb', 'href')).endsWith('?p=' + v2[col('Token')]), 'link antigo aponta para a versão nova');
+  await pg.goto(url + v2[col('Token')]); await pg.waitForSelector('#app:not([hidden])');
+  assert(await pg.textContent('#tot2') === 'R$ 185.000,00', 'versão 2 com desconto maior');
+
+  // senha nas rotas do vendedor
+  const api = `http://localhost:${porta}/api`;
+  const semSenha = await (await fetch(api + '?a=catalogo&k=x')).json();
+  assert(semSenha.erro === 'senha', 'catálogo exige senha');
+  const criarSem = await (await fetch(api, { method: 'POST', body: JSON.stringify({ a: 'criar', k: 'x', dados: { modelo: 'Kayo A50', cliente: 'X' } }) })).json();
+  assert(criarSem.erro === 'senha', 'criar exige senha');
+
+  // ===== Bloqueios =====
+  const kt = kayo[col('Token')];
+  kayo[col('Validade')] = new Date(2020, 0, 1);
+  await pg.goto(url + kt); await pg.waitForSelector('#msg:not([hidden])');
+  assert(await pg.textContent('#msgt') === 'Esta proposta expirou', 'proposta vencida bloqueada');
+  assert(!(await pg.content()).includes('4.800'), 'vencida não mostra preço');
+
+  kayo[col('Validade')] = new Date(2099, 0, 1); kayo[col('Status')] = 'Cancelada';
+  await pg.goto(url + kt); await pg.waitForSelector('#msg:not([hidden])');
   assert(await pg.textContent('#msgt') === 'Proposta indisponível', 'cancelada bloqueada');
 
   await pg.goto(url + 'abc'); await pg.waitForSelector('#msg:not([hidden])');
@@ -52,6 +129,7 @@ const assert = (c, m) => { if (!c) { console.error('FALHOU:', m); process.exitCo
   await pg.goto(url.replace('?p=', '')); await pg.waitForSelector('#msg:not([hidden])');
   assert(await pg.textContent('#msgt') === 'Link incompleto', 'sem token');
 
+  await v.screenshot({ path: process.env.SHOT_DIR ? process.env.SHOT_DIR + '/vendedor.png' : '/dev/null', fullPage: true }).catch(() => {});
   assert(!erros.length, 'sem erros de script ' + erros.join(';'));
   await b.close(); srv.close();
 })();

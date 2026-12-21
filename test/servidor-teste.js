@@ -39,7 +39,7 @@ function criarGAS() {
   const fmt = (d, tz, f) => {
     const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' })
       .formatToParts(d).map(x => [x.type, x.value]));
-    return f === 'yyyy-MM-dd' ? `${p.year}-${p.month}-${p.day}` : `${p.day}/${p.month}/${p.year}`;
+    return f === 'yyyy-MM-dd' ? `${p.year}-${p.month}-${p.day}` : f === 'ddMMyyyy' ? `${p.day}${p.month}${p.year}` : `${p.day}/${p.month}/${p.year}`;
   };
   const ctx = {
     console,
@@ -57,26 +57,39 @@ function criarGAS() {
   return { ctx, ss };
 }
 
-// Proposta fictícia para teste (valores fictícios)
-function semear(ss) {
-  const token = 'teste0123456789abcdef0123456789ab';
-  ss.getSheetByName('Propostas').appendRow([token, '00000000', 'Cliente Teste', '5518000000000', 'Araçatuba–SP',
-    new Date(2026, 11, 19), new Date(2099, 0, 1), 'Ativa', 'Sportman 600', '+ Yamaha F115 4T · cor preta', 'sportman-600.jpg',
-    'À vista', 'Direto da fábrica (Comfort/Ventura)', 'FOB Capitólio–MG', 'Até 30 dias', 'Não incluso', '', 0, '', '', '', '']);
-  const L = (tipo, n, d, v, m, g) => [token, tipo, n, d, v, m || '', g || ''];
-  [L('Fixo', 'Barco Sportman 600 + motor Yamaha F115 4T', 'Casco em alumínio', 100000),
-   L('Fixo', 'Carreta rodoviária de metal', '', 10000), L('Fixo', 'Montagem (barco + motor)', '', 3000),
-   L('Opcional', 'Capota', '', 1000, 'S'), L('Opcional', 'Lona de cobertura', '', 2000, 'S'),
-   L('Opcional', 'EVA (revestimento de piso)', '', 10000, 'S'), L('Opcional', 'Marcador de combustível', '', 500, 'S'),
-   L('Opcional', 'Buzina de corneta simples', '', 600, 'S', 'buzina'), L('Opcional', 'Buzina de embutir', '', 400, 'N', 'buzina'),
-   L('Opcional', 'GPS 5"', '', 5000, 'N', 'gps'), L('Opcional', 'GPS 7"', '', 7000, 'N', 'gps'), L('Opcional', 'Mesa', '', 1500, 'N')
-  ].forEach(l => ss.getSheetByName('Itens').appendRow(l));
+// Catálogo e proposta fictícios para teste (valores fictícios, não são os preços reais)
+const SENHA_TESTE = 'teste123';
+function semear(ctx, ss) {
+  ss.getSheetByName('Config').getRange(2, 1, 1, 2).setValues([['Senha vendedor', SENHA_TESTE]]);
+  const PR = (linha, modelo, tipo, item, valor, marcado, grupo, img) =>
+    ss.getSheetByName('Produtos').appendRow([linha, modelo, tipo, item, '', valor, marcado || '', grupo || '', img || '', 'S']);
+  const S = 'Sportman', M = 'Sportman 600';
+  PR(S, M, 'Fixo', 'Casco Sportman 600', 100000, '', '', 'sportman-600.jpg');
+  PR(S, M, 'Fixo', 'Montagem (barco + motor)', 3000);
+  PR(S, M, 'Escolha', 'Yamaha F60', 50000, 'S', 'Motor');
+  PR(S, M, 'Escolha', 'Yamaha F90', 60000, 'N', 'Motor');
+  PR(S, M, 'Escolha', 'Yamaha F115', 70000, 'N', 'Motor');
+  PR(S, M, 'Escolha', 'Preto', 0, 'S', 'Cor');
+  PR(S, M, 'Escolha', 'Marrom', 0, 'N', 'Cor');
+  PR(S, M, 'Opcional', 'Carreta rodoviária', 10000);
+  PR(S, M, 'Opcional', 'Capota', 1000);
+  PR(S, M, 'Opcional', 'GPS 5"', 5000, '', 'GPS');
+  PR(S, M, 'Opcional', 'GPS 7"', 7000, '', 'GPS');
+  PR('Kayo', 'Kayo A50', 'Fixo', 'Quadriciclo infantil Kayo A50', 5000, '', '', 'kayo-a50.jpg');
+  PR('Adventure', 'Modelo inativo', 'Fixo', 'Não deve aparecer', 1, '', '', '');
+  ss.getSheetByName('Produtos').d.at(-1)[9] = 'N';
+  ss.getSheetByName('Serie').appendRow(['Kayo A50', 'Motor 49 cc']);
+  ss.getSheetByName('Serie').appendRow(['Kayo A50', 'Limitador de velocidade']);
+  // proposta do Sportman criada pelo próprio servidor: F60, preto, capota, desconto de 3.000
+  const r = ctx.criar_({ modelo: M, cliente: 'Cliente Teste', telefone: '18000000000', cidade: 'Araçatuba/SP',
+    validade: '2099-01-01', pagamento: 'À vista', prazo: 'Até 30 dias', desconto: 3000, opcionais: ['Capota'] });
+  if (!r.ok) throw new Error('semear: ' + JSON.stringify(r));
 }
 
 function iniciar(porta) {
   const { ctx, ss } = criarGAS();
   ctx.configurarPlanilha();
-  semear(ss);
+  semear(ctx, ss);
   const tipos = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.jpg': 'image/jpeg' };
   const srv = http.createServer((req, res) => {
     const u = new URL(req.url, 'http://x');
@@ -103,7 +116,7 @@ function iniciar(porta) {
   return new Promise(r => srv.listen(porta, () => r({ srv, ctx, ss })));
 }
 
-module.exports = { iniciar };
+module.exports = { iniciar, SENHA_TESTE };
 if (require.main === module) iniciar(+process.argv[2] || 8765).then(({ ss }) => {
   const p = ss.getSheetByName('Propostas').d;
   console.log('Teste em http://localhost:' + (+process.argv[2] || 8765) + '/?p=' + p[1][0]);
