@@ -46,12 +46,19 @@
      <label class="campo">WhatsApp (com DDD)<input id="telefone" inputmode="tel" placeholder="18 99999-9999"></label>
      <label class="campo">Cidade/UF<input id="cidade" placeholder="Araçatuba/SP"></label>
      <label class="campo">Validade<input id="validade" type="date"></label>
-     <label class="campo">Pagamento<input id="pagamento" placeholder="À vista, financiado, cartão…"></label>
      <label class="campo">Prazo de entrega<input id="prazo" placeholder="Pronta entrega"></label>
     </div>
 
     <h2>3. Desconto</h2>
     <label class="campo">Desconto em R$ <small>(aparece para o cliente como linha "Desconto")</small><input id="desconto" inputmode="decimal" placeholder="0,00"></label>
+
+    <h2>4. Pagamento</h2>
+    <div class="grid3">
+     <label class="campo">Forma de pagamento<select id="pgforma"></select></label>
+     <label class="campo" id="pgentc">Entrada no Pix (%) <small>(vazio = sem entrada)</small><input id="pgent" inputmode="decimal" placeholder="0"></label>
+     <label class="campo" id="pgparcc">Saldo em<select id="pgparc"></select></label>
+    </div>
+    <p class="pgtxt" id="pgtxt"></p>
    </section>
 
    <aside class="side">
@@ -79,6 +86,7 @@
 </main>
 
 <script src="config.js"></script>
+<script src="pagamento.js"></script>
 <script src="vendedor.js"></script>
 </body>
 </html>

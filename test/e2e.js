@@ -76,6 +76,9 @@ const assert = (c, m) => { if (!c) { console.error('FALHOU:', m); process.exitCo
   assert(await v.textContent('#gerarerro') === 'Preencha o nome do cliente.', 'exige nome do cliente');
   await v.fill('#cliente', 'Ana Teste'); await v.fill('#telefone', '18 90000-0000'); await v.fill('#desconto', '200');
   assert(await v.textContent('#vtot') === 'R$ 4.800,00', 'desconto no resumo do vendedor');
+  assert(await v.isHidden('#pgentc') && await v.isHidden('#pgparcc'), 'à vista esconde entrada e parcelas');
+  await v.selectOption('#pgforma', 'cartao'); await v.fill('#pgent', '50'); await v.selectOption('#pgparc', '12');
+  assert(await v.textContent('#pgtxt') === 'Entrada de R$ 2.400,00 (50%) no Pix + 12x de R$ 200,00 no cartão de crédito', 'cálculo de entrada e parcelas no vendedor');
   await v.click('#gerar'); await v.waitForSelector('#pronto:not([hidden])');
   const kayo = P.d.at(-1);
   assert(kayo[col('Modelo')] === 'Kayo A50' && kayo[col('Linha')] === 'Kayo' && kayo[col('Telefone')] === '5518900000000', 'proposta Kayo gravada');
@@ -88,6 +91,10 @@ const assert = (c, m) => { if (!c) { console.error('FALHOU:', m); process.exitCo
   assert(await pg.textContent('#tot2') === 'R$ 4.800,00', 'cliente vê total do Kayo com desconto');
   assert(await pg.isHidden('#optbox') && (await pg.textContent('#escbox')) === '', 'Kayo sem opcionais nem escolhas para o cliente');
   assert((await pg.textContent('#serie')).includes('Limitador de velocidade'), 'itens de série do Kayo');
+  assert(kayo[col('Pagamento')] === 'pg:cartao:50:12', 'pagamento gravado estruturado');
+  assert(await pg.textContent('#pagtxt') === 'Entrada de R$ 2.400,00 (50%) no Pix + 12x de R$ 200,00 no cartão de crédito', 'cliente vê a condição calculada');
+  assert(decodeURIComponent(await pg.getAttribute('#ok', 'href')).includes('Pagamento: Entrada de R$ 2.400,00'), 'condição vai na mensagem de aceite');
+  assert((await pg.textContent('#cond')).includes('Cartão de crédito'), 'condições mostram a forma de pagamento');
 
   // Nova versão do Sportman
   await v.click(`#rec button[data-v="${token}"]`);
