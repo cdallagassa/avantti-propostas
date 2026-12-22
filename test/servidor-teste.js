@@ -61,6 +61,9 @@ function criarGAS() {
 const SENHA_TESTE = 'teste123';
 function semear(ctx, ss) {
   ss.getSheetByName('Config').getRange(2, 1, 1, 2).setValues([['Senha vendedor', SENHA_TESTE]]);
+  ss.getSheetByName('Vendedores').appendRow(['Bia', 'Beatriz Teste', '18911112222', 'senhabia1', 'S']);
+  ss.getSheetByName('Vendedores').appendRow(['Leo', 'Leo Inativo', '18933334444', 'senhaleo1', 'N']);
+  ss.getSheetByName('Vendedores').appendRow(['Sem', 'Sem Número', '', 'senhasem1', 'S']);
   const PR = (linha, modelo, tipo, item, valor, marcado, grupo, img) =>
     ss.getSheetByName('Produtos').appendRow([linha, modelo, tipo, item, '', valor, marcado || '', grupo || '', img || '', 'S']);
   const S = 'Sportman', M = 'Sportman 600';

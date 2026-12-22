@@ -28,6 +28,7 @@ async function entrar() {
     return;
   }
   CAT = r;
+  $('quem').textContent = r.vendedor ? 'Você entrou como ' + r.vendedor : '';
   const linhas = [...new Set(r.modelos.map(m => m.linha))];
   $('modelo').innerHTML = linhas.map(l => `<optgroup label="${esc(l)}">` + r.modelos.filter(m => m.linha === l)
     .map(m => `<option>${esc(m.modelo)}</option>`).join('') + '</optgroup>').join('');
@@ -113,8 +114,8 @@ function calc() {
 }
 
 function recentes(lista) {
-  $('rec').innerHTML = '<tr><th>Nº</th><th>Cliente</th><th>Modelo</th><th>Emissão</th><th>Status</th><th>Aberturas</th><th></th></tr>' +
-    lista.map(p => `<tr><td>${esc(p.numero)}</td><td>${esc(p.cliente)}</td><td>${esc(p.modelo)}</td><td>${dt(p.emissao)}</td><td class="st">${esc(p.status)}</td><td>${p.aberturas}</td>` +
+  $('rec').innerHTML = '<tr><th>Nº</th><th>Cliente</th><th>Modelo</th><th>Vendedor</th><th>Emissão</th><th>Status</th><th>Aberturas</th><th></th></tr>' +
+    lista.map(p => `<tr><td>${esc(p.numero)}</td><td>${esc(p.cliente)}</td><td>${esc(p.modelo)}</td><td>${esc(p.vendedor || '')}</td><td>${dt(p.emissao)}</td><td class="st">${esc(p.status)}</td><td>${p.aberturas}</td>` +
       `<td>${[p.link ? `<a href="${esc(p.link)}" target="_blank" rel="noopener">Abrir</a>` : '', /substitu|cancel/i.test(p.status) ? '' : `<button type="button" class="lnk" data-v="${esc(p.token)}">Nova versão</button>`].filter(Boolean).join(' · ')}</td></tr>`).join('');
 }
 
@@ -151,7 +152,7 @@ async function gerar() {
   const link = PAGINA + '?p=' + r.token;
   $('pronto').hidden = false; $('pnum').textContent = r.numero; $('plink').value = link; $('pabrir').href = link;
   const nome = $('cliente').value.trim().split(' ')[0];
-  const txt = `Oi, ${nome}! Segue a sua proposta do ${m.modelo}` + (r.versao > 1 ? ' atualizada' : '') + `. É só abrir o link, conferir os itens${opcionais.length || Object.keys(escolhas).length ? ' e escolher as opções' : ''} 👇\n\n${link}\n\nCris | AVANTTI Agro & Náutica`;
+  const txt = `Oi, ${nome}! Segue a sua proposta do ${m.modelo}` + (r.versao > 1 ? ' atualizada' : '') + `. É só abrir o link, conferir os itens${opcionais.length || Object.keys(escolhas).length ? ' e escolher as opções' : ''} 👇\n\n${link}\n\n${r.vendedor || CAT.vendedor || 'Cris'} | AVANTTI Agro & Náutica`;
   const tel = $('telefone').value.replace(/\D/g, '');
   $('pwa').href = 'https://wa.me/' + (tel ? (tel.length <= 11 ? '55' + tel : tel) : '') + '?text=' + encodeURIComponent(txt);
   anterior = ''; $('versaobox').hidden = true;

@@ -34,6 +34,10 @@ Ao alterar o `Code.gs` depois, use **Implantar › Gerenciar implantações › 
 
 **Nova versão**: na tabela de propostas recentes, **Nova versão** abre a proposta no formulário (já com o que o cliente aceitou, se aceitou). Ao gerar, o número vira `…-v2`, a anterior fica **Substituída** e o link antigo leva para a versão nova.
 
+### Aba Vendedores
+
+Uma linha por vendedor: Nome | Nome completo | WhatsApp | Senha (mínimo 6, diferente das outras) | Ativo. A proposta sai com o nome e o WhatsApp de quem a criou, e o aceite vai para esse número. A senha da aba **Config** entra como o vendedor padrão (constantes no topo do `Code.gs`). **Ativo** = N bloqueia o acesso, e as propostas dessa pessoa passam a apontar para o vendedor padrão. Nova versão mantém o vendedor da proposta original.
+
 ### Aba Produtos
 
 Uma linha por item: Linha | Modelo | Tipo | Item | Descrição | Valor | Marcado | Grupo | Imagem | Ativo.
