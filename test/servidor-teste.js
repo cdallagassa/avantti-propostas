@@ -39,7 +39,7 @@ function criarGAS() {
   const fmt = (d, tz, f) => {
     const p = Object.fromEntries(new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' })
       .formatToParts(d).map(x => [x.type, x.value]));
-    return f === 'yyyy-MM-dd' ? `${p.year}-${p.month}-${p.day}` : f === 'ddMMyyyy' ? `${p.day}${p.month}${p.year}` : `${p.day}/${p.month}/${p.year}`;
+    return f === 'yyyy-MM-dd' ? `${p.year}-${p.month}-${p.day}` : f === 'ddMMyyyy' ? `${p.day}${p.month}${p.year}` : `${p.day}/${p.month}/${p.year}` + (f.endsWith('HH:mm') ? ' 10:30' : '');
   };
   const ctx = {
     console,

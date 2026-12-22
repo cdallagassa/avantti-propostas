@@ -41,6 +41,30 @@ const assert = (c, m) => { if (!c) { console.error('FALHOU:', m); process.exitCo
   const msg = decodeURIComponent(href);
   assert(href.startsWith('https://wa.me/5518997020038?text=') && msg.includes('Total: R$ 187.000,00') && msg.includes('F115') && msg.includes('Marrom'), 'link do WhatsApp com total, motor e cor');
 
+  // ===== Simulação em PDF =====
+  const disc = await pg.textContent('#disc');
+  assert(disc.includes('não um pedido fechado') && disc.includes('01/01/2099') && disc.includes(linha[col('Número')]), 'aviso com validade e número perto do total');
+  await pg.evaluate(() => { window.print = () => { window.imprimiu = document.title; }; });
+  await pg.click('#pdf'); await pg.waitForFunction(() => window.imprimiu);
+  assert(await pg.evaluate(() => window.imprimiu) === 'Simulacao_AVANTTI_' + linha[col('Número')], 'nome do arquivo com o número');
+  const sim = L.d.filter(l => l[3] === 'simulou (PDF)');
+  assert(sim.length === 1 && sim[0][4].includes('Total 187000') && sim[0][4].includes('Yamaha F115') && sim[0][4].includes('Marrom'), 'simulação no Log: ' + (sim[0] || [])[4]);
+  assert(linha[col('Status')] === 'Ativa', 'simular não aceita a proposta');
+  const folha = await pg.textContent('#folha');
+  assert(['SIMULAÇÃO', 'Cliente Teste', '10:30', 'Motor: Yamaha F115', 'Cor: Marrom', 'GPS 7"', 'Carreta', 'Desconto', 'R$ 187.000,00', 'não um pedido fechado'].every(x => folha.includes(x)), 'folha com as escolhas do cliente');
+  assert(!/F60|Preto|Capota|GPS 5"/.test(folha), 'folha sem o que não foi escolhido');
+  if (process.env.SHOT_DIR) { await pg.pdf({ path: process.env.SHOT_DIR + '/simulacao.pdf', preferCSSPageSize: true, printBackground: true }); await pg.screenshot({ path: process.env.SHOT_DIR + '/cel.png', fullPage: true }); }
+  const outra = await b.newPage({ userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel; wv) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36' });
+  await outra.goto(pg.url()); await outra.waitForSelector('#app:not([hidden])');
+  assert(await outra.textContent('#tot2') === 'R$ 187.000,00', 'link com as escolhas reabre a mesma simulação');
+  assert(await outra.isVisible('#copiar') && (await outra.textContent('#pdfmsg')).includes('Chrome'), 'navegador interno recebe orientação');
+  await outra.evaluate(() => { window.print = () => { window.imprimiu = 1; }; });
+  linha[col('Status')] = 'Cancelada';
+  await outra.click('#pdf'); await outra.waitForSelector('#msg:not([hidden])');
+  assert(await outra.textContent('#msgt') === 'Proposta indisponível' && !(await outra.evaluate(() => window.imprimiu)), 'proposta que saiu do ar com a tela aberta não gera PDF');
+  assert(L.d.filter(l => l[3] === 'simulou (PDF)').length === 1, 'e não registra simulação');
+  linha[col('Status')] = 'Ativa'; await outra.close();
+
   await pg.route('https://wa.me/**', r => r.fulfill({ body: 'wa' }));
   await pg.click('#ok2');
   await pg.waitForTimeout(500);

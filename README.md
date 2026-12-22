@@ -45,7 +45,7 @@ Proposta manual (sem a área do vendedor) continua valendo: linha em Propostas, 
 
 Cancelar: selecione a linha › **Cancelar proposta selecionada**. O link para de mostrar valores na hora.
 
-A planilha mostra **Aberturas** e **Última abertura** de cada proposta, e o aceite (data, total recalculado no servidor e opcionais) quando o cliente clica em Aceitar.
+A planilha mostra **Aberturas** e **Última abertura** de cada proposta, as simulações salvas em PDF pelo cliente (aba **Log**, evento `simulou (PDF)`) e o aceite (data, total recalculado no servidor e opcionais) quando o cliente clica em Aceitar.
 
 ## Teste local
 
