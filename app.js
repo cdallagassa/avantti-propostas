@@ -71,8 +71,8 @@ function render(P) {
     P.opcionais.forEach(o => { const on = l.includes(o.id) && !(o.g && grupos[o.g]); if (on && o.g) grupos[o.g] = 1; $('o-' + o.id).checked = on; });
   }
   const linkSim = () => location.origin + location.pathname + '?p=' + encodeURIComponent(token) + '&s=' + ids().join('.');
-  const disclaimer = `<b>Esta é uma simulação, não um pedido fechado.</b> Valores válidos até ${esc(dt(P.validade))}, para os itens e a forma de pagamento escolhidos aqui. A compra só é fechada após a confirmação da AVANTTI, por escrito, da disponibilidade do produto, do prazo de entrega e do pagamento. Financiamento e consórcio dependem de aprovação da instituição responsável. Fotos ilustrativas. Em caso de dúvida, vale a versão registrada na AVANTTI sob o nº ${esc(P.numero)}.`;
-  $('disc').innerHTML = disclaimer;
+  const aviso = ['Esta é uma simulação, não um pedido fechado.', `Valores válidos até ${dt(P.validade)}, para os itens e a forma de pagamento escolhidos aqui. A compra só é fechada após a confirmação da AVANTTI, por escrito, da disponibilidade do produto, do prazo de entrega e do pagamento. Financiamento e consórcio dependem de aprovação da instituição responsável. Fotos ilustrativas. Em caso de dúvida, vale a versão registrada na AVANTTI sob o nº ${P.numero}.`];
+  $('disc').innerHTML = '<b>' + esc(aviso[0]) + '</b> ' + esc(aviso[1]);
 
   function upd() {
     const s = sel(), es = escolhidos(), so = r2(s.reduce((a, o) => a + o.v, 0)), t = r2(base + somaEsc(es) + so);
@@ -115,58 +115,78 @@ function render(P) {
   $('ok').addEventListener('click', registrar);
   $('ok2').addEventListener('click', registrar);
 
-  // ===== Simulação em PDF: registra na planilha e abre a impressão do navegador (Salvar como PDF) =====
-  let geradaEm = '';
-  function montarFolha() {
-    const s = sel(), es = escolhidos(), t = r2(base + somaEsc(es) + s.reduce((a, o) => a + o.v, 0)), pag = pagTexto(t);
+  // ===== Simulação em PDF: registra na planilha, desenha o arquivo (pdf.js) e salva ou compartilha =====
+  const script = src => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => { s.remove(); no(new Error(src)); }; document.head.appendChild(s); });
+  let libs;
+  const carregarLibs = () => libs || (libs = Promise.all(['vendor/jspdf.umd.min.js', 'vendor/qrcode.js', 'pdf.js'].map(script)).catch(e => { libs = null; throw e; }));
+  const imagem = async (arq, chave) => {
+    const b = await (await fetch('img/' + arq)).arrayBuffer(), im = new Image(), u = URL.createObjectURL(new Blob([b]));
+    try { im.src = u; await im.decode(); } finally { URL.revokeObjectURL(u); }
+    return { data: new Uint8Array(b), t: /\.png$/i.test(arq) ? 'PNG' : 'JPEG', w: im.naturalWidth, h: im.naturalHeight, k: chave };
+  };
+  const totalAtual = () => r2(base + somaEsc(escolhidos()) + sel().reduce((a, o) => a + o.v, 0));
+  async function montarPDF(em) {
+    const t = totalAtual(), foto = P.img && /^[\w.-]+$/.test(P.img);
+    const [av, vt, ft] = await Promise.all([imagem('avantti.png', 'av'), imagem('ventura.png', 'vt'), foto ? imagem(P.img, 'foto').catch(() => null) : null]);
     const agora = new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '');
-    const tr = (n, d, v, c) => `<tr${c ? ' class="' + c + '"' : ''}><td>${esc(n)}${d ? '<small>' + esc(d) + '</small>' : ''}</td><td>${v}</td></tr>`;
-    const foto = P.img && /^[\w.-]+$/.test(P.img) ? `<img class="ft" src="img/${P.img}" alt="">` : '';
-    const link = linkSim();
-    $('folha').innerHTML = `<div class="ftop"><img src="img/avantti.png" alt=""><div>Av. Brasília, 2736 · Jd. Nova Yorque<br>CEP 16018-000 · Araçatuba–SP<br>(18) 99702-0038 · @avanttiagro</div><img src="img/ventura.png" alt=""></div>
-<div class="ftit"><b>SIMULAÇÃO</b><span>Proposta nº ${esc(P.numero)}</span></div>
-<div class="fcab">${foto}<div><h1>${esc(P.modelo)}</h1><p>Cliente: <b>${esc(P.cliente)}</b></p><p>Consultor: ${esc(P.consultorNome || nome)}</p><p>Gerada em ${esc(geradaEm || agora)}</p><p class="fval">Válida até ${esc(dt(P.validade))}</p></div></div>
-<table class="fit">${fixos.map(f => tr(f.n, f.d, brl(f.v))).join('')}${es.map(x => tr(x.g + ': ' + x.it.n, x.it.d, preco(x.it.v))).join('')}${s.map(o => tr(o.n, o.d, brl(o.v))).join('')}${descs.map(f => tr(f.n, f.d, '− ' + brl(Math.abs(f.v)), 'fdesc')).join('')}${tr('Total', '', brl(t), 'ftot')}</table>
-${pag ? `<div class="fpag"><b>Pagamento:</b> ${esc(pag)}</div>` : ''}
-<div class="fdisc">${disclaimer}</div>
-${P.serie.length ? `<h2>${esc($('serit').textContent)}</h2><ul>${P.serie.map(i => '<li>' + esc(i) + '</li>').join('')}</ul>` : ''}
-<h2>Entrega e condições</h2><table class="fcond">${P.cond.filter(c => c[0] !== 'Pagamento').map(c => `<tr><td>${esc(c[0])}</td><td>${esc(c[1])}</td></tr>`).join('')}</table>
-<p class="flink">Confira a versão atual desta proposta em:<br><a href="${esc(link)}">${esc(link)}</a></p>`;
-    return t;
+    const doc = window.gerarPDF(window.jspdf.jsPDF, window.qrcode, {
+      numero: P.numero, modelo: P.modelo, linha: 'Linha ' + (P.linha || P.modelo.split(' ')[0]), cliente: P.cliente,
+      consultor: P.consultorNome || nome, consultorCurto: nome, whats: P.whats, gerada: em || agora, validade: dt(P.validade),
+      itens: [...fixos, ...escolhidos().map(x => ({ n: x.g + ': ' + x.it.n, d: x.it.d, v: x.it.v })), ...sel(), ...descs.map(f => ({ n: f.n, d: f.d, v: -Math.abs(f.v), desc: true }))],
+      total: t, pag: { blocos: PAG.blocos(pgc, t), texto: pagTexto(t) },
+      serieTit: $('serit').textContent, serie: P.serie, cond: P.cond.filter(c => c[0] !== 'Pagamento'), link: linkSim(), aviso
+    }, { av, vt, foto: ft });
+    return new File([doc.output('blob')], 'Simulacao_AVANTTI_' + P.numero + '.pdf', { type: 'application/pdf' });
   }
-  window.addEventListener('beforeprint', montarFolha);
+  // celular: abre a tela de compartilhar (salvar, WhatsApp, e-mail); computador: baixa o arquivo
+  const celular = matchMedia('(pointer:coarse)').matches;
+  async function entregar(f) {
+    if (celular && navigator.canShare && navigator.canShare({ files: [f] })) {
+      try { await navigator.share({ files: [f], title: 'Simulação ' + P.numero }); return true; }
+      catch (e) { if (e.name === 'AbortError') return true; if (e.name === 'NotAllowedError') return false; }
+    }
+    const a = document.createElement('a'), u = URL.createObjectURL(f);
+    a.href = u; a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(u), 60000);
+    return true;
+  }
   const ua = navigator.userAgent;
   const interno = /; wv\)|FBAN|FBAV|Instagram|WhatsApp/i.test(ua) || (/iPhone|iPad/.test(ua) && !/Safari\//.test(ua));
-  const semTela = 'Se a tela para salvar não abrir, copie o link abaixo e abra no Chrome ou no Safari. Suas escolhas ficam salvas nele.';
+  const semTela = 'Se o arquivo não aparecer, copie o link abaixo e abra no Chrome ou no Safari. Suas escolhas ficam salvas nele.';
   const dica = t => { $('pdfmsg').hidden = false; $('pdfmsg').textContent = t; };
   if (interno) { dica(semTela); $('copiar').hidden = false; }
   $('copiar').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(linkSim()); $('copiar').textContent = 'Link copiado'; }
     catch (e) { window.prompt('Copie o link:', linkSim()); }
   });
+  const rotuloPdf = $('pdf').textContent;
+  let pronto = null; // arquivo gerado que o celular só deixa abrir com um novo toque
+  const limparPronto = () => { if (pronto) { pronto = null; $('pdf').textContent = rotuloPdf; } $('copiar').textContent = 'Copiar o link da minha simulação'; };
+  $('escbox').addEventListener('change', limparPronto); $('opts').addEventListener('change', limparPronto);
   $('pdf').addEventListener('click', async () => {
+    if (pronto) { if (await entregar(pronto)) limparPronto(); return; }
     const bt = $('pdf'), campos = [...document.querySelectorAll('#escbox input,#opts input')];
     const travar = v => { bt.disabled = v; campos.forEach(c => c.disabled = v); };
     travar(true); bt.textContent = 'Preparando…';
     try {
       const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 20000);
-      const r = await (await fetch(API + '?' + new URLSearchParams({ a: 'simulacao', v: '0', t: token, ops: ids().join(',') }), { redirect: 'follow', signal: ctl.signal })).json();
+      const [r] = await Promise.all([
+        fetch(API + '?' + new URLSearchParams({ a: 'simulacao', v: '0', t: token, ops: ids().join(',') }), { redirect: 'follow', signal: ctl.signal }).then(x => x.json()),
+        carregarLibs()]);
       clearTimeout(tm);
       if (/^(expirada|substituida|cancelada|nao_encontrada)$/.test(r.erro)) return location.reload();
       if (!r.ok) throw new Error(r.erro);
-      geradaEm = r.em || '';
-      const t = montarFolha();
-      if (r.total !== undefined && Math.abs(r.total - t) > 0.004) return location.reload(); // valores mudaram na planilha
-      await Promise.all([...document.querySelectorAll('#folha img')].map(i => i.decode().catch(() => {})));
-      dica('Simulação registrada. Para fechar, toque em "Aceitar pelo WhatsApp" ou tire suas dúvidas com o ' + nome + '. ' + semTela);
+      if (r.total !== undefined && Math.abs(r.total - totalAtual()) > 0.004) return location.reload(); // valores mudaram na planilha
+      const f = await montarPDF(r.em);
+      const ok = await entregar(f);
+      if (!ok) pronto = f;
+      dica((ok ? 'Simulação registrada.' : 'PDF pronto: toque de novo no botão para salvar ou compartilhar.') + ' Para fechar, toque em "Aceitar pelo WhatsApp" ou tire suas dúvidas com o ' + nome + '. ' + semTela);
       $('copiar').hidden = false;
-      const tit = document.title;
-      document.title = 'Simulacao_AVANTTI_' + P.numero;
-      try { window.print(); } finally { setTimeout(() => { document.title = tit; }, 1500); }
     } catch (e) {
+      console.error(e);
       dica('Não foi possível gerar a simulação agora. Verifique sua conexão e tente de novo.');
     } finally {
-      travar(false); bt.textContent = 'Salvar minha simulação em PDF';
+      travar(false); bt.textContent = pronto ? 'PDF pronto: tocar para salvar' : rotuloPdf;
     }
   });
 

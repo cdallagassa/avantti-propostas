@@ -41,5 +41,16 @@ window.PAG = (() => {
     }
     return '';
   }
-  return { FORMAS, COM_ENTRADA, COM_PARCELAS, ler, gravar, conta, texto, rotulo: s => { const p = ler(s); return p ? FORMAS[p.f] : String(s || ''); } };
+  // a mesma condição em blocos curtos (rótulo, valor, detalhe), para o PDF
+  function blocos(p, total) {
+    if (!p) return [];
+    const c = conta(p, total), l = [];
+    if (c.ent) l.push({ l: 'ENTRADA', v: brl(c.ent), s: String(p.e).replace('.', ',') + '%' + (p.f === 'financ' ? '' : ' no Pix') });
+    if (p.f === 'avista') l.push({ l: 'À VISTA', v: brl(total), s: 'Pix, transferência ou dinheiro' });
+    if (p.f === 'cartao' || p.f === 'cheque') l.push({ l: p.n > 1 ? 'PARCELAS' : c.ent ? 'SALDO' : 'PAGAMENTO', v: p.n > 1 ? `${p.n}x de ${brl(c.parc)}` : brl(c.saldo), s: p.f === 'cartao' ? 'no cartão de crédito' : 'em cheque' });
+    if (p.f === 'financ') l.push({ l: 'FINANCIADO', v: brl(c.saldo), s: 'taxa e prazo conforme aprovação do banco' });
+    if (p.f === 'consorcio') l.push({ l: 'CONSÓRCIO', v: brl(total), s: 'com carta de crédito' });
+    return l;
+  }
+  return { blocos, FORMAS, COM_ENTRADA, COM_PARCELAS, ler, gravar, conta, texto, rotulo: s => { const p = ler(s); return p ? FORMAS[p.f] : String(s || ''); } };
 })();
