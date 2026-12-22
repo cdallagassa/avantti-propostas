@@ -17,6 +17,7 @@ function aviso(tit, txt, num, texto, botao) {
 
 function render(P) {
   const nome = P.consultor || 'Cris';
+  document.querySelectorAll('.fone').forEach(e => { e.textContent = String(P.whats).replace(/^55(\d\d)(\d{4,5})(\d{4})$/, '($1) $2-$3'); });
   const barco = /sportman|marine/i.test(P.linha + ' ' + P.modelo);
   P.escolhas = P.escolhas || [];
   document.title = 'Proposta ' + P.numero + ' · ' + P.modelo;

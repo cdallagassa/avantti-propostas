@@ -167,6 +167,26 @@ const assert = (c, m) => { if (!c) { console.error('FALHOU:', m); process.exitCo
   const criarSem = await (await fetch(api, { method: 'POST', body: JSON.stringify({ a: 'criar', k: 'x', dados: { modelo: 'Kayo A50', cliente: 'X' } }) })).json();
   assert(criarSem.erro === 'senha', 'criar exige senha');
 
+  // ===== Vendedores =====
+  assert(linha[col('Vendedor')] === 'Cris' && kayo[col('Vendedor')] === 'Cris', 'senha da Config grava o vendedor padrão');
+  for (const s of ['senhaleo1', 'senhasem1', '']) assert((await (await fetch(api + '?a=catalogo&k=' + s)).json()).erro === 'senha', 'acesso recusado: ' + (s || 'senha vazia'));
+  await v.click('#sair'); await v.waitForSelector('#login:not([hidden])');
+  await v.fill('#senha', 'senhabia1'); await v.click('#login button'); await v.waitForSelector('#app:not([hidden])');
+  assert(await v.textContent('#quem') === 'Você entrou como Bia', 'mostra quem entrou');
+  await v.selectOption('#modelo', 'Kayo A50'); await v.fill('#cliente', 'Cliente da Bia'); await v.click('#gerar'); await v.waitForSelector('#pronto:not([hidden])');
+  const bia = P.d.at(-1);
+  assert(bia[col('Vendedor')] === 'Bia', 'proposta gravada com a vendedora');
+  assert(decodeURIComponent(await v.getAttribute('#pwa', 'href')).includes('Bia | AVANTTI'), 'mensagem assinada por ela');
+  await pg.goto(url + bia[col('Token')]); await pg.waitForSelector('#app:not([hidden])');
+  assert((await pg.getAttribute('#ok', 'href')).startsWith('https://wa.me/5518911112222?text=') && (await pg.textContent('#meta')).includes('Beatriz Teste') && (await pg.textContent('.top')).includes('(18) 91111-2222'), 'aceite e contato vão para ela');
+  const pb = await ler(await baixar(pg));
+  assert(pb.txt.includes('Beatriz Teste') && pb.txt.includes('(18) 91111-2222') && !pb.txt.includes('99702'), 'PDF com o contato dela');
+  const rv = await (await fetch(api, { method: 'POST', body: JSON.stringify({ a: 'criar', k: SENHA_TESTE, dados: { modelo: 'Kayo A50', cliente: 'Cliente da Bia', anterior: bia[col('Token')] } }) })).json();
+  assert(rv.vendedor === 'Bia', 'nova versão feita por outro mantém a vendedora');
+  ss.getSheetByName('Vendedores').d[1][4] = 'N';
+  await pg.goto(url + rv.token); await pg.waitForSelector('#app:not([hidden])');
+  assert((await pg.getAttribute('#ok', 'href')).startsWith('https://wa.me/5518997020038'), 'vendedora desativada: cliente fala com o padrão');
+
   // ===== Bloqueios =====
   const kt = kayo[col('Token')];
   kayo[col('Validade')] = new Date(2020, 0, 1);

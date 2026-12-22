@@ -14,6 +14,8 @@
 
 // ===== Configuração =====
 const PAGINA = 'https://cdallagassa.github.io/avantti-propostas/'; // endereço do GitHub Pages
+// Vendedor padrão: propostas sem vendedor e quem entra com a senha da aba Config.
+// Os demais ficam na aba Vendedores.
 const WHATS = '5518997020038';   // WhatsApp que recebe o aceite (só dígitos)
 const CONSULTOR = 'Cris';                 // nome usado nas mensagens
 const CONSULTOR_NOME = 'Cristiano Oliveira'; // nome no cabeçalho
@@ -21,16 +23,17 @@ const FUSO = 'America/Sao_Paulo';
 const FRETE_PADRAO = 'Preço posto em Araçatuba/SP (retirada na loja)';
 const FATURAMENTO_PADRAO = 'AVANTTI Agro & Náutica';
 
-const ABA = { P: 'Propostas', I: 'Itens', S: 'Serie', L: 'Log', PR: 'Produtos', C: 'Config' };
+const ABA = { P: 'Propostas', I: 'Itens', S: 'Serie', L: 'Log', PR: 'Produtos', C: 'Config', V: 'Vendedores' };
 const COL_P = ['Token', 'Número', 'Cliente', 'Telefone', 'Cidade/UF', 'Emissão', 'Validade', 'Status',
   'Modelo', 'Subtítulo', 'Imagem', 'Pagamento', 'Faturamento', 'Frete', 'Prazo de entrega', 'Emplacamento',
   'Link', 'Aberturas', 'Última abertura', 'Aceite em', 'Total aceito', 'Opcionais aceitos',
-  'Linha', 'Versão', 'Substituída por', 'Observações'];
+  'Linha', 'Versão', 'Substituída por', 'Observações', 'Vendedor'];
 const COL_I = ['Token', 'Tipo', 'Item', 'Descrição', 'Valor', 'Marcado', 'Grupo'];
 const COL_S = ['Modelo', 'Item de série'];
 const COL_L = ['Data', 'Token', 'Número', 'Evento', 'Detalhe'];
 const COL_PR = ['Linha', 'Modelo', 'Tipo', 'Item', 'Descrição', 'Valor', 'Marcado', 'Grupo', 'Imagem', 'Ativo'];
 const COL_C = ['Chave', 'Valor'];
+const COL_V = ['Nome', 'Nome completo', 'WhatsApp', 'Senha', 'Ativo'];
 // Tipos de item: Fixo (sempre entra), Escolha (o cliente escolhe um por Grupo, ex.: motor, cor),
 // Opcional (marca e desmarca; itens com o mesmo Grupo se excluem) e Desconto (valor negativo).
 
@@ -40,7 +43,7 @@ function doGet(e) {
   try {
     if (p.a === 'aceite') return json_(aceitar_(p.t, p.ops));
     if (p.a === 'simulacao') return json_(simular_(p.t, p.ops));
-    if (p.a === 'catalogo') return json_(autorizado_(p.k) ? catalogo_() : { erro: 'senha' });
+    if (p.a === 'catalogo') return json_(autorizado_(p.k) ? Object.assign(catalogo_(), { vendedor: vendedor_(p.k).nome }) : { erro: 'senha' });
     if (p.a === 'proposta') return json_(autorizado_(p.k) ? propostaParaVendedor_(p.t) : { erro: 'senha' });
     return json_(carregar_(p.t, p.v !== '0'));
   } catch (err) {
@@ -53,7 +56,7 @@ function doGet(e) {
 function doPost(e) {
   try {
     const b = JSON.parse((e && e.postData && e.postData.contents) || '{}');
-    if (b.a === 'criar') return json_(autorizado_(b.k) ? criar_(b.dados || {}) : { erro: 'senha' });
+    if (b.a === 'criar') return json_(autorizado_(b.k) ? criar_(b.dados || {}, vendedor_(b.k).nome) : { erro: 'senha' });
     return json_(aceitar_(b.t, b.ops));
   } catch (err) {
     console.error(err);
@@ -101,9 +104,32 @@ function config_(chave) {
   return '';
 }
 
-function autorizado_(k) {
-  const senha = config_('Senha vendedor');
-  return !!senha && senha.length >= 6 && String(k || '') === senha;
+// ===== Vendedores =====
+const PADRAO_ = () => ({ nome: CONSULTOR, completo: CONSULTOR_NOME, whats: WHATS });
+
+function vendedores_() {
+  const sh = aba_(ABA.V);
+  if (!sh || sh.getLastRow() < 2) return [];
+  const t = tabela_(ABA.V), c = (r, n) => String(t.idx[n] === undefined ? '' : r[t.idx[n]]).trim();
+  return t.v.map(r => {
+    const w = c(r, 'WhatsApp').replace(/\D/g, '');
+    return { nome: c(r, 'Nome'), completo: c(r, 'Nome completo') || c(r, 'Nome'), whats: w.length === 10 || w.length === 11 ? '55' + w : w,
+      senha: c(r, 'Senha'), ativo: sim_(c(r, 'Ativo')) };
+  }).filter(x => x.nome && x.ativo && /^55\d{10,11}$/.test(x.whats)); // sem WhatsApp válido não entra: o aceite iria para o vazio
+}
+
+// quem é o dono da senha (null = não autorizado)
+function vendedor_(k) {
+  const s = String(k || '');
+  if (s.length < 6) return null;
+  if (s === config_('Senha vendedor')) return PADRAO_();
+  return vendedores_().find(x => x.senha === s) || null;
+}
+function autorizado_(k) { return !!vendedor_(k); }
+
+// vendedor da proposta; se saiu da equipe (Ativo = N), o cliente fala com o padrão
+function daProposta_(nome) {
+  return vendedores_().find(x => x.nome === String(nome || '').trim()) || PADRAO_();
 }
 
 function acharProposta_(token) {
@@ -176,7 +202,8 @@ function carregar_(token, contarVisita) {
   const { t, r, row } = f, c = n => (t.idx[n] === undefined ? '' : row[t.idx[n]]);
   const numero = String(c('Número')), modelo = String(c('Modelo'));
   const status = String(c('Status') || 'Ativa');
-  const base = { numero, modelo, whats: WHATS, consultor: CONSULTOR, consultorNome: CONSULTOR_NOME };
+  const vd = daProposta_(c('Vendedor'));
+  const base = { numero, modelo, whats: vd.whats, consultor: vd.nome, consultorNome: vd.completo };
 
   if (/substitu/i.test(status)) {
     const novo = String(c('Substituída por') || '');
@@ -292,7 +319,7 @@ function recentes_(qtd) {
   const t = tabela_(ABA.P);
   return t.v.filter(r => r[t.idx['Token']]).slice(-qtd).reverse().map(r => {
     const c = n => (t.idx[n] === undefined ? '' : r[t.idx[n]]);
-    return { token: String(c('Token')), numero: String(c('Número')), cliente: String(c('Cliente')), modelo: String(c('Modelo')),
+    return { token: String(c('Token')), numero: String(c('Número')), cliente: String(c('Cliente')), modelo: String(c('Modelo')), vendedor: String(c('Vendedor') || CONSULTOR),
       status: String(c('Status')), emissao: dia_(c('Emissão')), aberturas: Number(c('Aberturas')) || 0,
       link: String(c('Link') || ''), total: c('Total aceito') === '' ? null : num_(c('Total aceito')) };
   });
@@ -314,7 +341,8 @@ function propostaParaVendedor_(token) {
 // dados: { modelo, cliente, telefone, cidade, validade (AAAA-MM-DD), pagamento, prazo, desconto,
 //          escolhas: {Grupo: 'Item'}, opcionais: ['Item', ...], anterior: token da versão anterior }
 // Os valores vêm sempre da aba Produtos; da página só vêm as escolhas e o desconto.
-function criar_(dados) {
+// vendedor: nome de quem entrou. Nova versão continua com o vendedor da proposta original.
+function criar_(dados, vendedor) {
   const lock = LockService.getScriptLock();
   lock.waitLock(10000);
   try {
@@ -352,7 +380,8 @@ function criar_(dados) {
       'Modelo': cat.modelo, 'Subtítulo': '', 'Imagem': cat.img, 'Pagamento': String(dados.pagamento || ''),
       'Faturamento': FATURAMENTO_PADRAO, 'Frete': FRETE_PADRAO, 'Prazo de entrega': String(dados.prazo || ''),
       'Emplacamento': '', 'Link': link, 'Aberturas': 0, 'Linha': cat.linha, 'Versão': versao,
-      'Observações': String(dados.obs || '').trim().slice(0, 1500)
+      'Observações': String(dados.obs || '').trim().slice(0, 1500),
+      'Vendedor': (ant ? String(ant.t.idx['Vendedor'] === undefined ? '' : ant.row[ant.t.idx['Vendedor']]) : vendedor) || CONSULTOR
     };
     const shP = aba_(ABA.P);
     const cabP = shP.getDataRange().getValues()[0].map(String);
@@ -388,7 +417,7 @@ function criar_(dados) {
       log_(dados.anterior, String(ant.row[ant.t.idx['Número']]), 'substituída', numero);
     }
     log_(token, numero, 'criada', cat.modelo + (desconto ? ' · desconto ' + desconto : ''));
-    return { ok: true, token, numero, link, versao };
+    return { ok: true, token, numero, link, versao, vendedor: linhaP['Vendedor'] };
   } finally {
     lock.releaseLock();
   }
@@ -449,7 +478,7 @@ function configurarPlanilha() {
   };
   const p = cria(ABA.P, COL_P), it = cria(ABA.I, COL_I), s = cria(ABA.S, COL_S);
   cria(ABA.L, COL_L);
-  const pr = cria(ABA.PR, COL_PR), cf = cria(ABA.C, COL_C);
+  const pr = cria(ABA.PR, COL_PR), cf = cria(ABA.C, COL_C), vd = cria(ABA.V, COL_V);
   const d1 = ss.getSheets()[0];
   if (d1.getName() === 'Página1' || d1.getName() === 'Sheet1') { if (d1.getLastRow() === 0) ss.deleteSheet(d1); }
 
@@ -461,6 +490,7 @@ function configurarPlanilha() {
   p.getRange('U:U').setNumberFormat('"R$" #,##0.00');
   it.getRange('E:E').setNumberFormat('"R$" #,##0.00');
   pr.getRange('F:F').setNumberFormat('"R$" #,##0.00');
+  vd.getRange('C:D').setNumberFormat('@');
   const regra = (vals) => SpreadsheetApp.newDataValidation().requireValueInList(vals, true).build();
   p.getRange('H2:H').setDataValidation(regra(['Ativa', 'Aceita', 'Cancelada', 'Substituída']));
   it.getRange('B2:B').setDataValidation(regra(['Fixo', 'Escolha', 'Opcional', 'Desconto']));

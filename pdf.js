@@ -5,7 +5,7 @@ window.gerarPDF = function (jsPDF, qrcode, d, im) {
   const limpa = s => String(s == null ? '' : s).replace(/\u2212/g, '–').replace(/[^\n\u0020-\u007e\u00a0-\u00ff–—‘’“”•…]/g, '').replace(/ {2,}/g, ' ').trim();
   const brl = v => (v < 0 ? '– ' : '') + 'R$ ' + Math.abs(v).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const zap = 'https://wa.me/' + d.whats + '?text=' + encodeURIComponent('Olá, ' + d.consultorCurto + '! Salvei a simulação da proposta nº ' + d.numero + ' (' + d.modelo + ') e quero conversar.');
-  const fone = String(d.whats).replace(/^55(\d\d)(\d{5})(\d{4})$/, '($1) $2-$3');
+  const fone = String(d.whats).replace(/^55(\d\d)(\d{4,5})(\d{4})$/, '($1) $2-$3');
   let doc;
   const LH = 0.3528 * 1.26;
   const fonte = (s, b) => { doc.setFont('helvetica', b ? 'bold' : 'normal'); doc.setFontSize(s); };
