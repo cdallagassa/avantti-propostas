@@ -44,24 +44,25 @@ const assert = (c, m) => { if (!c) { console.error('FALHOU:', m); process.exitCo
   // ===== Simulação em PDF =====
   const disc = await pg.textContent('#disc');
   assert(disc.includes('não um pedido fechado') && disc.includes('01/01/2099') && disc.includes(linha[col('Número')]), 'aviso com validade e número perto do total');
-  await pg.evaluate(() => { window.print = () => { window.imprimiu = document.title; }; });
-  await pg.click('#pdf'); await pg.waitForFunction(() => window.imprimiu);
-  assert(await pg.evaluate(() => window.imprimiu) === 'Simulacao_AVANTTI_' + linha[col('Número')], 'nome do arquivo com o número');
+  const baixar = async p => { const [d] = await Promise.all([p.waitForEvent('download'), p.click('#pdf')]); return d; };
+  const ler = async d => { const a = '/tmp/' + d.suggestedFilename(); await d.saveAs(a); const x = require('child_process').execFileSync; return { a, info: x('pdfinfo', [a]).toString(), txt: x('pdftotext', ['-layout', a, '-']).toString() }; };
+  const dl = await baixar(pg);
+  assert(dl.suggestedFilename() === 'Simulacao_AVANTTI_' + linha[col('Número')] + '.pdf', 'nome do arquivo com o número');
   const sim = L.d.filter(l => l[3] === 'simulou (PDF)');
   assert(sim.length === 1 && sim[0][4].includes('Total 187000') && sim[0][4].includes('Yamaha F115') && sim[0][4].includes('Marrom'), 'simulação no Log: ' + (sim[0] || [])[4]);
   assert(linha[col('Status')] === 'Ativa', 'simular não aceita a proposta');
-  const folha = await pg.textContent('#folha');
-  assert(['SIMULAÇÃO', 'Cliente Teste', '10:30', 'Motor: Yamaha F115', 'Cor: Marrom', 'GPS 7"', 'Carreta', 'Desconto', 'R$ 187.000,00', 'não um pedido fechado'].every(x => folha.includes(x)), 'folha com as escolhas do cliente');
-  assert(!/F60|Preto|Capota|GPS 5"/.test(folha), 'folha sem o que não foi escolhido');
-  if (process.env.SHOT_DIR) { await pg.pdf({ path: process.env.SHOT_DIR + '/simulacao.pdf', preferCSSPageSize: true, printBackground: true }); await pg.screenshot({ path: process.env.SHOT_DIR + '/cel.png', fullPage: true }); }
+  const { info, txt: folha } = await ler(dl);
+  assert(/Pages:\s+1\n/.test(info), 'PDF em 1 página');
+  assert(['SIMULAÇÃO', 'Cliente Teste', '10:30', 'Motor: Yamaha F115', 'Cor: Marrom', 'GPS 7"', 'Carreta', 'Desconto', 'R$ 187.000,00', 'não um pedido fechado', 'Falar no WhatsApp'].every(x => folha.includes(x)), 'PDF com as escolhas do cliente');
+  assert(!/F60|Preto|Capota|GPS 5"/.test(folha), 'PDF sem o que não foi escolhido');
   const outra = await b.newPage({ userAgent: 'Mozilla/5.0 (Linux; Android 14; Pixel; wv) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36' });
   await outra.goto(pg.url()); await outra.waitForSelector('#app:not([hidden])');
   assert(await outra.textContent('#tot2') === 'R$ 187.000,00', 'link com as escolhas reabre a mesma simulação');
   assert(await outra.isVisible('#copiar') && (await outra.textContent('#pdfmsg')).includes('Chrome'), 'navegador interno recebe orientação');
-  await outra.evaluate(() => { window.print = () => { window.imprimiu = 1; }; });
+  let baixou = false; outra.on('download', () => { baixou = true; });
   linha[col('Status')] = 'Cancelada';
   await outra.click('#pdf'); await outra.waitForSelector('#msg:not([hidden])');
-  assert(await outra.textContent('#msgt') === 'Proposta indisponível' && !(await outra.evaluate(() => window.imprimiu)), 'proposta que saiu do ar com a tela aberta não gera PDF');
+  assert(await outra.textContent('#msgt') === 'Proposta indisponível' && !baixou, 'proposta que saiu do ar com a tela aberta não gera PDF');
   assert(L.d.filter(l => l[3] === 'simulou (PDF)').length === 1, 'e não registra simulação');
   linha[col('Status')] = 'Ativa'; await outra.close();
 
@@ -123,6 +124,24 @@ const assert = (c, m) => { if (!c) { console.error('FALHOU:', m); process.exitCo
   assert(decodeURIComponent(await pg.getAttribute('#ok', 'href')).includes('Pagamento: Entrada de R$ 2.400,00'), 'condição vai na mensagem de aceite');
   assert((await pg.textContent('#cond')).includes('12x de R$ 200,00 no cartão de crédito'), 'condições mostram a forma de pagamento calculada');
   assert(await pg.isVisible('#cond') && (await pg.textContent('#cond')).includes('Araçatuba'), 'entrega e condições aberta e preenchida');
+
+  // PDF: 1 página em todas as formas de pagamento, com texto longo
+  const pgOrig = kayo[col('Pagamento')], obsOrig = kayo[col('Observações')], cliOrig = kayo[col('Cliente')];
+  kayo[col('Cliente')] = 'Maria Aparecida dos Santos Albuquerque de Oliveira e Silva Filha'; kayo[col('Observações')] = 'Observação longa de teste. '.repeat(55);
+  for (const [pgto, espera] of [['pg:avista:0:1', 'À VISTA'], ['pg:cartao:50:12', '12x de R$ 200,00'], ['pg:cheque:0:3', '3x de R$ 1.600,00'], ['pg:financ:20:1', 'FINANCIADO'], ['pg:consorcio:0:1', 'CONSÓRCIO'], ['Pix na entrega, texto livre', 'texto livre'], ['', 'SEU INVESTIMENTO']]) {
+    kayo[col('Pagamento')] = pgto; await pg.goto(linkKayo); await pg.waitForSelector('#app:not([hidden])');
+    const p = await ler(await baixar(pg));
+    assert(/Pages:\s+1\n/.test(p.info) && p.txt.includes(espera) && p.txt.includes('Silva Filha'), 'PDF em 1 página: ' + (pgto || 'sem pagamento'));
+  }
+  kayo[col('Pagamento')] = pgOrig; kayo[col('Observações')] = obsOrig; kayo[col('Cliente')] = cliOrig;
+  // celular: compartilha; se o navegador exigir novo toque, o segundo toque entrega o mesmo arquivo
+  const ctxCel = await b.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }), cel = await ctxCel.newPage();
+  await cel.addInitScript(() => { window.envios = []; navigator.canShare = () => true; navigator.share = async d => { window.envios.push(d.files[0].name); if (window.envios.length === 1) throw new DOMException('x', 'NotAllowedError'); }; });
+  await cel.goto(linkKayo); await cel.waitForSelector('#app:not([hidden])');
+  const antes = L.d.length; await cel.click('#pdf'); await cel.waitForFunction(() => /PDF pronto/.test(document.getElementById('pdf').textContent));
+  await cel.click('#pdf'); await cel.waitForFunction(() => window.envios.length === 2 && /Salvar/.test(document.getElementById('pdf').textContent));
+  assert(L.d.length === antes + 1, 'celular: segundo toque compartilha sem registrar de novo');
+  await ctxCel.close();
 
   // Nova versão do Sportman
   await v.click(`#rec button[data-v="${token}"]`);

@@ -104,26 +104,4 @@ footer b{color:#f0a184}
 .dica{font-size:14px;line-height:1.4;margin-top:10px}
 .lnk{background:none;border:0;padding:0;min-height:44px;font:700 15px Helvetica,Arial,sans-serif;color:var(--o2);text-decoration:underline;cursor:pointer}
 .btn:disabled{opacity:.6;cursor:wait}
-#folha{display:none}
-@page{size:A4;margin:12mm}
-@media print{
- body{padding:0;font-size:10.5pt;line-height:1.35;-webkit-print-color-adjust:exact;print-color-adjust:exact}
- body>*:not(#folha){display:none!important}
- #folha{display:block}
- #folha p{margin:0 0 3px}#folha small{display:block;color:#6b6667;font-size:9pt}
- .ftop{display:flex;align-items:center;justify-content:space-between;gap:16px;border-bottom:2px solid var(--o);padding-bottom:8px;font-size:8.5pt;color:#6b6667}
- .ftop img{height:42px;width:auto}
- .ftit{display:flex;justify-content:space-between;align-items:center;background:var(--g);color:#fff;border-radius:6px;padding:7px 12px;margin:10px 0;font-size:13pt}
- .fcab{display:flex;gap:16px;align-items:center}.fcab .ft{width:46%;max-height:52mm;object-fit:contain}
- .fcab h1{font-size:19pt;margin-bottom:6px}.fval{color:var(--o2);font-weight:700}
- #folha table{width:100%;border-collapse:collapse;margin-top:10px}#folha td{padding:4px 0;border-bottom:1px solid var(--b);vertical-align:top}
- #folha tr{break-inside:avoid}
- .fit td:last-child{text-align:right;white-space:nowrap}.fdesc td{color:#1f7a45;font-weight:700}
- .ftot td{font-size:15pt;font-weight:800;border-top:2px solid var(--g);border-bottom:0!important}
- .fpag{background:#fbf1ec;border-left:4px solid var(--o);padding:7px 10px;margin-top:4px;break-inside:avoid}
- .fdisc{border:1.5px solid var(--g);border-radius:6px;padding:8px 10px;margin-top:8px;font-size:9.5pt;break-inside:avoid}
- #folha h2{font-size:12pt;margin:12px 0 4px;break-after:avoid}
- #folha ul{columns:2;column-gap:20px;margin:0;padding-left:16px;font-size:9.5pt}#folha li{break-inside:avoid}
- .fcond{font-size:9.5pt}.fcond td:first-child{width:28%;color:#6b6667}.fcond td{white-space:pre-line}
- .flink{margin-top:10px!important;font-size:9pt;overflow-wrap:anywhere}.flink a{color:var(--o2)}
-}
+@media print{.bar,.btn,.dica,.lnk{display:none!important}body{padding:0}}

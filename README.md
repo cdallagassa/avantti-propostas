@@ -10,6 +10,7 @@ Proposta interativa por cliente para toda a linha Ventura (Kayo, ATV/UTV e Sport
 | --- | --- | --- |
 | `index.html`, `app.js`, `style.css`, `img/` | GitHub Pages | Página do cliente, sem dados |
 | `vendedor.html`, `vendedor.js`, `vendedor.css` | GitHub Pages | Área do vendedor (pede a senha da aba Config) |
+| `pdf.js`, `vendor/` | GitHub Pages | Desenha a simulação em PDF (1 página) com jsPDF e QR code, ambos licença MIT |
 | `apps-script/Code.gs` | Apps Script da planilha | Confere token, status e validade; conta aberturas; grava o aceite |
 | Planilha `19122026_COM_Propostas-Online-Ventura_v01` | Google Drive | Abas **Propostas**, **Itens**, **Serie**, **Log**, **Produtos** (catálogo com preços) e **Config** (senha do vendedor) |
 
