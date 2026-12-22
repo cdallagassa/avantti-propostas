@@ -67,10 +67,13 @@
    <div class="row big"><span>Total</span><span id="tot2"></span></div>
    <div class="chg" id="chg" aria-live="polite"></div>
    <div class="pag" id="pagres" hidden><small>Condição de pagamento</small><span id="pagtxt"></span></div>
+   <div class="disc" id="disc"></div>
    <div class="ok" id="aceitou" hidden></div>
    <a class="btn go" id="ok" href="#">Aceitar pelo WhatsApp</a>
    <a class="btn q" id="dq" href="#">Tirar uma dúvida</a>
-   <div class="note">Preços em R$, sujeitos a confirmação no fechamento. O aceite abre uma conversa no WhatsApp com o consultor; o pedido só é fechado depois da confirmação dele.</div>
+   <button class="btn q" id="pdf" type="button">Salvar minha simulação em PDF</button>
+   <div class="dica" id="pdfmsg" role="status" hidden></div>
+   <button class="lnk" id="copiar" type="button" hidden>Copiar o link da minha simulação</button>
   </div>
  </aside>
 </main>
@@ -79,6 +82,9 @@
 </div>
 
 <footer><div class="wrap"><span><b>AVANTTI Agro &amp; Náutica</b> · Concessionária Ventura · Av. Brasília, 2736 · Araçatuba–SP</span><span>(18) 99702-0038 · @avanttiagro</span></div></footer>
+
+<!-- folha do PDF: montada pelo app.js, só aparece na impressão -->
+<div id="folha"></div>
 
 <script src="config.js"></script>
 <script src="pagamento.js"></script>

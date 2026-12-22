@@ -62,6 +62,18 @@ function render(P) {
   const pagBruto = (P.cond.find(c => c[0] === 'Pagamento') || [])[1], pgc = PAG.ler(pagBruto);
   const pagTexto = t => pgc ? PAG.texto(pgc, t) : (pagBruto || '');
 
+  // escolhas guardadas no endereço: reabrir o link em outro navegador mantém a simulação
+  const ids = () => sel().map(o => o.id).concat(escolhidos().map(x => x.it.id));
+  const salvas = new URLSearchParams(location.search).get('s');
+  if (salvas !== null) {
+    const l = salvas.split('.'), grupos = {};
+    P.escolhas.forEach(e => { const i = e.itens.find(x => l.includes(x.id)); if (i) $(i.id).checked = true; });
+    P.opcionais.forEach(o => { const on = l.includes(o.id) && !(o.g && grupos[o.g]); if (on && o.g) grupos[o.g] = 1; $('o-' + o.id).checked = on; });
+  }
+  const linkSim = () => location.origin + location.pathname + '?p=' + encodeURIComponent(token) + '&s=' + ids().join('.');
+  const disclaimer = `<b>Esta é uma simulação, não um pedido fechado.</b> Valores válidos até ${esc(dt(P.validade))}, para os itens e a forma de pagamento escolhidos aqui. A compra só é fechada após a confirmação da AVANTTI, por escrito, da disponibilidade do produto, do prazo de entrega e do pagamento. Financiamento e consórcio dependem de aprovação da instituição responsável. Fotos ilustrativas. Em caso de dúvida, vale a versão registrada na AVANTTI sob o nº ${esc(P.numero)}.`;
+  $('disc').innerHTML = disclaimer;
+
   function upd() {
     const s = sel(), es = escolhidos(), so = r2(s.reduce((a, o) => a + o.v, 0)), t = r2(base + somaEsc(es) + so);
     $('escres').innerHTML = es.map(x => `<div class="fix"><span class="n">${esc(x.g)}<small>${esc(x.it.n)}</small></span><span class="p">${preco(x.it.v)}</span></div>`).join('');
@@ -83,11 +95,12 @@ function render(P) {
   }
   $('dq').href = wa(P.whats, 'Olá, ' + nome + '! Estou vendo a proposta nº ' + P.numero + ' do ' + P.modelo + ' e tenho uma dúvida:');
 
-  $('escbox').addEventListener('change', upd);
+  const mudou = () => { upd(); try { history.replaceState(null, '', linkSim()); } catch (e) {} };
+  $('escbox').addEventListener('change', mudou);
   $('opts').addEventListener('change', e => {
     const o = P.opcionais.find(x => x.id === e.target.dataset.id);
     if (o && o.g && e.target.checked) P.opcionais.filter(x => x.g === o.g && x !== o).forEach(x => $('o-' + x.id).checked = false);
-    upd();
+    mudou();
   });
 
   // registra o aceite na planilha sem segurar a abertura do WhatsApp
@@ -101,6 +114,61 @@ function render(P) {
   };
   $('ok').addEventListener('click', registrar);
   $('ok2').addEventListener('click', registrar);
+
+  // ===== Simulação em PDF: registra na planilha e abre a impressão do navegador (Salvar como PDF) =====
+  let geradaEm = '';
+  function montarFolha() {
+    const s = sel(), es = escolhidos(), t = r2(base + somaEsc(es) + s.reduce((a, o) => a + o.v, 0)), pag = pagTexto(t);
+    const agora = new Date().toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(',', '');
+    const tr = (n, d, v, c) => `<tr${c ? ' class="' + c + '"' : ''}><td>${esc(n)}${d ? '<small>' + esc(d) + '</small>' : ''}</td><td>${v}</td></tr>`;
+    const foto = P.img && /^[\w.-]+$/.test(P.img) ? `<img class="ft" src="img/${P.img}" alt="">` : '';
+    const link = linkSim();
+    $('folha').innerHTML = `<div class="ftop"><img src="img/avantti.png" alt=""><div>Av. Brasília, 2736 · Jd. Nova Yorque<br>CEP 16018-000 · Araçatuba–SP<br>(18) 99702-0038 · @avanttiagro</div><img src="img/ventura.png" alt=""></div>
+<div class="ftit"><b>SIMULAÇÃO</b><span>Proposta nº ${esc(P.numero)}</span></div>
+<div class="fcab">${foto}<div><h1>${esc(P.modelo)}</h1><p>Cliente: <b>${esc(P.cliente)}</b></p><p>Consultor: ${esc(P.consultorNome || nome)}</p><p>Gerada em ${esc(geradaEm || agora)}</p><p class="fval">Válida até ${esc(dt(P.validade))}</p></div></div>
+<table class="fit">${fixos.map(f => tr(f.n, f.d, brl(f.v))).join('')}${es.map(x => tr(x.g + ': ' + x.it.n, x.it.d, preco(x.it.v))).join('')}${s.map(o => tr(o.n, o.d, brl(o.v))).join('')}${descs.map(f => tr(f.n, f.d, '− ' + brl(Math.abs(f.v)), 'fdesc')).join('')}${tr('Total', '', brl(t), 'ftot')}</table>
+${pag ? `<div class="fpag"><b>Pagamento:</b> ${esc(pag)}</div>` : ''}
+<div class="fdisc">${disclaimer}</div>
+${P.serie.length ? `<h2>${esc($('serit').textContent)}</h2><ul>${P.serie.map(i => '<li>' + esc(i) + '</li>').join('')}</ul>` : ''}
+<h2>Entrega e condições</h2><table class="fcond">${P.cond.filter(c => c[0] !== 'Pagamento').map(c => `<tr><td>${esc(c[0])}</td><td>${esc(c[1])}</td></tr>`).join('')}</table>
+<p class="flink">Confira a versão atual desta proposta em:<br><a href="${esc(link)}">${esc(link)}</a></p>`;
+    return t;
+  }
+  window.addEventListener('beforeprint', montarFolha);
+  const ua = navigator.userAgent;
+  const interno = /; wv\)|FBAN|FBAV|Instagram|WhatsApp/i.test(ua) || (/iPhone|iPad/.test(ua) && !/Safari\//.test(ua));
+  const semTela = 'Se a tela para salvar não abrir, copie o link abaixo e abra no Chrome ou no Safari. Suas escolhas ficam salvas nele.';
+  const dica = t => { $('pdfmsg').hidden = false; $('pdfmsg').textContent = t; };
+  if (interno) { dica(semTela); $('copiar').hidden = false; }
+  $('copiar').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(linkSim()); $('copiar').textContent = 'Link copiado'; }
+    catch (e) { window.prompt('Copie o link:', linkSim()); }
+  });
+  $('pdf').addEventListener('click', async () => {
+    const bt = $('pdf'), campos = [...document.querySelectorAll('#escbox input,#opts input')];
+    const travar = v => { bt.disabled = v; campos.forEach(c => c.disabled = v); };
+    travar(true); bt.textContent = 'Preparando…';
+    try {
+      const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 20000);
+      const r = await (await fetch(API + '?' + new URLSearchParams({ a: 'simulacao', v: '0', t: token, ops: ids().join(',') }), { redirect: 'follow', signal: ctl.signal })).json();
+      clearTimeout(tm);
+      if (/^(expirada|substituida|cancelada|nao_encontrada)$/.test(r.erro)) return location.reload();
+      if (!r.ok) throw new Error(r.erro);
+      geradaEm = r.em || '';
+      const t = montarFolha();
+      if (r.total !== undefined && Math.abs(r.total - t) > 0.004) return location.reload(); // valores mudaram na planilha
+      await Promise.all([...document.querySelectorAll('#folha img')].map(i => i.decode().catch(() => {})));
+      dica('Simulação registrada. Para fechar, toque em "Aceitar pelo WhatsApp" ou tire suas dúvidas com o ' + nome + '. ' + semTela);
+      $('copiar').hidden = false;
+      const tit = document.title;
+      document.title = 'Simulacao_AVANTTI_' + P.numero;
+      try { window.print(); } finally { setTimeout(() => { document.title = tit; }, 1500); }
+    } catch (e) {
+      dica('Não foi possível gerar a simulação agora. Verifique sua conexão e tente de novo.');
+    } finally {
+      travar(false); bt.textContent = 'Salvar minha simulação em PDF';
+    }
+  });
 
   if (P.aceita) {
     $('aceitou').hidden = false;

@@ -39,6 +39,7 @@ function doGet(e) {
   const p = (e && e.parameter) || {};
   try {
     if (p.a === 'aceite') return json_(aceitar_(p.t, p.ops));
+    if (p.a === 'simulacao') return json_(simular_(p.t, p.ops));
     if (p.a === 'catalogo') return json_(autorizado_(p.k) ? catalogo_() : { erro: 'senha' });
     if (p.a === 'proposta') return json_(autorizado_(p.k) ? propostaParaVendedor_(p.t) : { erro: 'senha' });
     return json_(carregar_(p.t, p.v !== '0'));
@@ -215,6 +216,35 @@ function carregar_(token, contarVisita) {
   });
 }
 
+// ===== Escolhas do cliente (aceite e simulação em PDF) =====
+function calcular_(d, ops) {
+  const ids = (Array.isArray(ops) ? ops : String(ops || '').split(',')).map(String);
+  const esc = d.opcionais.filter(o => ids.indexOf(o.id) >= 0);
+  // um item por grupo (ex.: GPS 5" ou 7")
+  const grupos = {};
+  for (const o of esc) if (o.g) { if (grupos[o.g]) return { erro: 'grupo' }; grupos[o.g] = 1; }
+  // escolhas: exatamente uma por grupo; sem escolha enviada vale a padrão
+  const escolhidos = [];
+  for (const e of d.escolhas) {
+    const s = e.itens.filter(i => ids.indexOf(i.id) >= 0);
+    if (s.length > 1) return { erro: 'grupo' };
+    escolhidos.push({ g: e.g, it: s[0] || e.itens.find(i => i.on) });
+  }
+  const total = r2_(d.fixos.concat(esc, escolhidos.map(x => x.it)).reduce((a, o) => a + o.v, 0));
+  const nomes = escolhidos.map(x => x.g + ': ' + x.it.n).concat(esc.length ? esc.map(o => o.n) : ['(nenhum opcional)']).join('; ');
+  return { esc, escolhidos, total, nomes };
+}
+
+// Registra no Log o que o cliente simulou antes de salvar o PDF. Não muda o status da proposta.
+function simular_(token, ops) {
+  const d = carregar_(token, false);
+  if (!d.ok) return d;
+  const c = calcular_(d, ops);
+  if (c.erro) return c;
+  log_(token, d.numero, 'simulou (PDF)', 'Total ' + c.total + ' · ' + c.nomes);
+  return { ok: true, total: c.total, em: Utilities.formatDate(new Date(), FUSO, 'dd/MM/yyyy HH:mm') };
+}
+
 // ===== Aceite =====
 function aceitar_(token, ops) {
   const lock = LockService.getScriptLock();
@@ -222,20 +252,8 @@ function aceitar_(token, ops) {
   try {
     const d = carregar_(token, false);
     if (!d.ok) return d;
-    const ids = (Array.isArray(ops) ? ops : String(ops || '').split(',')).map(String);
-    const esc = d.opcionais.filter(o => ids.indexOf(o.id) >= 0);
-    // um item por grupo (ex.: GPS 5" ou 7")
-    const grupos = {};
-    for (const o of esc) if (o.g) { if (grupos[o.g]) return { erro: 'grupo' }; grupos[o.g] = 1; }
-    // escolhas: exatamente uma por grupo; sem escolha enviada vale a padrão
-    const escolhidos = [];
-    for (const e of d.escolhas) {
-      const s = e.itens.filter(i => ids.indexOf(i.id) >= 0);
-      if (s.length > 1) return { erro: 'grupo' };
-      escolhidos.push({ g: e.g, it: s[0] || e.itens.find(i => i.on) });
-    }
-    const total = r2_(d.fixos.concat(esc, escolhidos.map(x => x.it)).reduce((a, o) => a + o.v, 0));
-    const nomes = escolhidos.map(x => x.g + ': ' + x.it.n).concat(esc.length ? esc.map(o => o.n) : ['(nenhum opcional)']).join('; ');
+    const { erro, esc, escolhidos, total, nomes } = calcular_(d, ops);
+    if (erro) return { erro };
 
     const f = acharProposta_(token), lin = f.r + 2, col = n => f.t.idx[n] + 1;
     f.t.sh.getRange(lin, col('Status')).setValue('Aceita');
